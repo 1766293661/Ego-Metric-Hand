@@ -172,7 +172,8 @@ def publish_pose_records(result_cache, public_dir, *, recording, sources, video_
             'optimization_camera_ids': manifest['camera_ids'],
             'videos': [{key: row[key] for key in ('kind', 'path', 'camera_id')}
                 for row in video_export['videos']],
-            'shared_final_multiview_pose': True,
+            'shared_final_pose': True,
+            'shared_final_multiview_pose': len(manifest['camera_ids']) > 1,
             'two_d_semantics': 'Genuine current-frame SDK measurements mapped to the display calibration pixel space when required; never replaced with fitted 3D projections.'}
     write_json(target/'metadata.json', metadata)
     return {'directory': str(target), 'frames': manifest['frames'],
