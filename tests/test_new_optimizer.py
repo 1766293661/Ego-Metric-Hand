@@ -76,7 +76,9 @@ class StreamingOptimizerTests(unittest.TestCase):
             self.assertTrue(any('Monocular metric depth' in note for note in result['limitations']))
             for report in result['initialization_reports']:
                 self.assertEqual(report['triangulated_palm_points'], 0)
-                self.assertEqual(report['translation_frames'], 0)
+                self.assertEqual(report['input_mode'], 'mono')
+                self.assertGreater(report['translation_frames'], 0)
+                self.assertTrue(report['fixed_beta_scale_unchanged'])
 
     def test_bounded_windows_preserve_missing_pixels_and_complete_long_interior_pose(self):
         with tempfile.TemporaryDirectory() as temporary:

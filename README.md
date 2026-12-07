@@ -180,6 +180,8 @@ python run_pipeline.py --config configs/monocular.json --mode mono --input data/
 
 Select exactly one camera. Supply its real `K`, `D`, distortion model, and image resolution; the [example calibration](configs/cameras/monocular.example.json) only documents the format. Without a timestamp file, the pipeline uses and records an FPS-derived time axis. Extrinsics are identity in the camera's own coordinate system. Two-hand runs use separate trajectory association. Cross-view IMAGE recovery is a multi-view feature and is disabled in the mono configuration.
 
+Single-camera fitting initializes wrist depth and palm orientation from calibrated MANO palm geometry and the observed joint rays. A PnP orientation estimate and a robust metric pair-distance fit replace the fixed-depth starting point where enough reliable palm anchors are available. Accepted previous-window context stays fixed, and unsupported frames retain a numerical fallback. Pose and translation then enter the existing reprojection, prior, and temporal fit. This initialization does not add a second viewpoint or resolve every monocular depth and palm-orientation ambiguity.
+
 ### Multi-camera input
 
 Prepare at least two synchronized videos, each with one integer capture timestamp in nanoseconds per frame:

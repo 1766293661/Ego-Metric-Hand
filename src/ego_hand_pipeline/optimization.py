@@ -512,16 +512,22 @@ class WindowOptimizer:
                 candidates.append(data['R'][v].T @ (camera_point-data['t'][v]))
             if candidates:
                 translation[i] = np.median(candidates, axis=0)
-        from .pose_initialization import initialize_from_multiview
-        theta, translation, seed_report = initialize_from_multiview(seed_data, model, theta, translation)
-        seed_report.update(side=side, first_timestamp_ns=int(data['timestamps_ns'][0]), frames=n)
-        self.initialization_reports.append(seed_report)
+        if len(self.cameras) > 1:
+            from .pose_initialization import initialize_from_multiview
+            theta, translation, seed_report = initialize_from_multiview(seed_data, model, theta, translation)
         context_mask = np.zeros(n, bool)
         for i in range(n):
             context = self._context_seeds[side].get(int(data['timestamps_ns'][i]))
             if context is not None:
                 theta[i], translation[i] = context
                 context_mask[i] = True
+        if len(self.cameras) == 1:
+            from .monocular_ray_initialization import initialize_from_monocular_rays
+            theta, translation, seed_report = initialize_from_monocular_rays(
+                {**seed_data, 'fixed_seed_context_mask': context_mask}, model, theta, translation,
+                min_depth_m=self.config.min_wrist_depth_m)
+        seed_report.update(side=side, first_timestamp_ns=int(data['timestamps_ns'][0]), frames=n)
+        self.initialization_reports.append(seed_report)
         data['initial_theta'], data['initial_translation_m'] = theta, translation
         # Already committed poses supply fixed temporal context in every fit,
         # independently of whether an optional articulated seed is enabled.
