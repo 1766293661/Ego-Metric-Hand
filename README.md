@@ -35,6 +35,21 @@ These are selected predictions from the multi-camera pipeline, not ground-truth 
 
 Personal β and physical scale stay fixed while pose and translation are optimized. Missing or inconsistent 2D evidence is tracked explicitly; recordings that fail the quality gate stop before 3D fitting. The single-camera path uses scale and pose priors instead of multi-view triangulation.
 
+## Comparison with ViDiHand2
+
+**Our main differentiator is subject-specific metric calibration:** the person's measured dimensions explicitly constrain model scale, instead of relying on image-based shape estimation alone. With accurate calibration and reliable 2D observations, this gives a direct physical reference for annotation in controlled capture setups.
+
+| Dimension | Ego-Metric-Hand | ViDiHand2 |
+|---|---|---|
+| Physical scale and precision | Independently calibrated β and measured scale for each hand remain fixed; multi-view geometry adds spatial constraints. Measurement and 2D errors still affect pose accuracy. | Estimates clip-level MANO shape and solves metric placement geometrically; does not require a person-specific ruler calibration. |
+| Generalization and setup | Mono and multi-view modes; strongest metric constraints come from calibrated, synchronized views and a calibrated subject. A new subject needs a separate profile. | Uses monocular video and camera intrinsics, without synchronized multi-view input. |
+| Occlusion and temporal modeling | Trajectory association, current-frame recovery, temporal regularization, and bounded interpolation depend on usable observations. Long unsupported gaps can trigger rejection. | Uses learned video priors, temporal context, and confidence-gated fusion for occluded or truncated hands. |
+| Compute and deployment | The annotation path runs on CPU with streaming I/O and configurable workers. Optional WiLoR calibration is heavier. End-to-end speed depends on fitting and recovery workload. | Reports GPU inference throughput; the paper's A100 benchmark is not a minimum hardware requirement. |
+
+ViDiHand2 also uses geometric constraints; describing it as pure depth regression would be inaccurate. Its authors report **57.23 FPS** and **14.79 GiB peak memory** on an A100-SXM4-80GB, excluding decoding, I/O, model loading, warm-up, and SLAM. See the [paper, Sections 3.1 and F](https://arxiv.org/html/2611.30597v2) and [official implementation](https://github.com/NTUYWANG103/ViDiHand).
+
+This is a design and deployment comparison, not a shared benchmark. Ego-Metric-Hand has not been evaluated against ViDiHand2 on the same labeled data and hardware, so no numerical accuracy or speed advantage is claimed. Choose this pipeline when explicit personal scale, inspectable constraints, and CPU deployment matter; learned video reconstruction addresses a different need when observations are heavily occluded.
+
 ## Installation
 
 Use `uv` to create two isolated environments: **Python 3.10** for geometry and MANO fitting, and **Python 3.12** for MediaPipe. FFmpeg is available through `imageio-ffmpeg`; a system installation is also supported.
