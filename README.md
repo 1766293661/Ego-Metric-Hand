@@ -50,6 +50,37 @@ ViDiHand2 also uses geometric constraints; describing it as pure depth regressio
 
 This is a design and deployment comparison, not a shared benchmark. Ego-Metric-Hand has not been evaluated against ViDiHand2 on the same labeled data and hardware, so no numerical accuracy or speed advantage is claimed. Choose this pipeline when explicit personal scale, inspectable constraints, and CPU deployment matter; learned video reconstruction addresses a different need when observations are heavily occluded.
 
+## Recommended hardware
+
+The annotation pipeline has been run on a desktop with an **Intel Core i5-10400 at 2.90 GHz, 16 GB DDR4-2666 RAM, and Intel UHD Graphics 630**, without an NVIDIA GPU. Use this configuration or a comparable, faster machine as the recommended baseline.
+
+| Component | Recommended baseline |
+|---|---|
+| CPU | Intel Core i5-10400 or comparable performance and above |
+| RAM | 16 GB or more; allow additional headroom for other applications or higher concurrency |
+| GPU | Integrated graphics are sufficient; no discrete GPU, CUDA, or dedicated VRAM requirement for annotation |
+| Operating system | 64-bit; Windows 11 is the reference annotation platform |
+| Storage | Enough free space for source recordings, working caches, and exported videos; an SSD is recommended |
+
+The integrated GPU's displayed dedicated-memory figure is not a VRAM requirement, and the reference computer's total disk capacity is not a project requirement. Runtime depends on resolution, clip length, recovery workload, and MANO fitting; this hardware recommendation does not imply real-time processing. Optional WiLoR photo calibration has separate dependencies and can take substantially longer on CPU.
+
+To leave room for desktop applications, set the following fields in your existing configuration while keeping its other settings:
+
+```json
+{
+  "workers": 1,
+  "batch_workers": 1,
+  "recovery": {"workers": 1},
+  "optimizer": {"hand_workers": 1, "threads": 2}
+}
+```
+
+The corresponding CLI overrides are shown below; `recovery.workers` is configured in JSON:
+
+```bash
+python run_pipeline.py --config configs/monocular.json --workers 1 --batch-workers 1 --hand-workers 1 --optimizer-threads 2
+```
+
 ## Installation
 
 Use `uv` to create two isolated environments: **Python 3.10** for geometry and MANO fitting, and **Python 3.12** for MediaPipe. FFmpeg is available through `imageio-ffmpeg`; a system installation is also supported.
