@@ -1,0 +1,249 @@
+# Ego-Metric-Hand
+
+[中文文档](README_zh.md)
+
+[![Tests](https://github.com/1766293661/Ego-Metric-Hand/actions/workflows/tests.yml/badge.svg)](https://github.com/1766293661/Ego-Metric-Hand/actions/workflows/tests.yml)
+
+**A lightweight, physically constrained 3D hand annotation pipeline for egocentric video, leveraging multi-view geometry and anthropometric priors.**
+
+Ego-Metric-Hand combines MediaPipe landmarks, camera geometry, cross-view hand identity association, and fixed-shape MANO fitting with PyTorch LBFGS. It supports single-camera and calibrated multi-camera recordings, with independent calibration for each person's left and right hands.
+
+When **2D observations are reliable and camera calibration is accurate**, personal hand shape and physical scale provide strong constraints for precise, image-aligned annotations with consistent bone proportions. Multi-view observations add depth constraints and help resolve occlusion. Accuracy still depends on the input: the project does not currently have a ground-truth benchmark establishing millimeter accuracy or superiority over a commercial system.
+
+![Three-second comparison of 2D landmarks, joint projections, and MANO projections](docs/assets/annotation_preview.gif)
+
+[View the full-width still](docs/assets/annotation_overview.jpg) · [Play the MP4 preview](docs/assets/annotation_preview.mp4)
+
+![Close-up comparison of hand annotations](docs/assets/hand_detail.jpg)
+
+These are selected predictions from the multi-camera pipeline, not ground-truth annotations. The close-up is cropped, and the preview is downscaled and sampled for documentation. Exported annotation videos retain the source dimensions and frame count. See the [asset notes](docs/assets/README.md).
+
+## Highlights
+
+- **Lightweight and CPU-ready.** Official MediaPipe CPU inference and fixed-shape MANO fitting run without a high-memory GPU or a large vision Transformer. Camera extraction, detection recovery, and per-hand fitting can run in parallel.
+- **Streaming processing.** Frames are decoded incrementally, optimization uses sliding windows, and intermediate results are written in chunks. The pipeline does not load an entire video into memory.
+- **Physical priors for precise fitting.** Each hand keeps its own fixed 10-dimensional shape vector β and global scale. LBFGS fits pose and translation using pixel reprojection, pose priors, and temporal constraints, keeping hand shape and bone scale consistent across frames.
+- **One entry point for mono and multi-view input.** Multi-view fitting uses synchronized observations and calibrated physical extrinsics. Monocular depth is inferred from scale and priors; it is not equivalent to triangulated or measured depth.
+- **Mixed camera models.** Brown/OpenCV and equidistant fisheye distortion are handled separately. Detection runs on the original images, and observed points are transformed into the rectified image space using `new_K`. No virtual camera rotation is added.
+- **Cross-view hand identity association.** Motion trajectories, synchronized geometry, and identity continuity help associate left and right hands across views, rather than relying solely on framewise SDK handedness labels.
+- **Explicit observation provenance.** VIDEO detections and IMAGE recovery detections are recorded separately. Recovery fills missing hand slots while preserving accepted observations; interpolated poses are not presented as detector measurements.
+- **Early rejection of unsuitable input.** A 2D quality gate checks coverage, long gaps, collapsed skeletons, and geometric consistency. Rejected recordings produce a 2D video and an explanatory log, without MANO fitting or 3D projection exports.
+
+## Pipeline overview
+
+![Pipeline from camera observations and personal calibration to joint and MANO annotations](docs/assets/pipeline_overview.svg)
+
+Personal β and physical scale stay fixed while pose and translation are optimized. Missing or inconsistent 2D evidence is tracked explicitly; recordings that fail the quality gate stop before 3D fitting. The single-camera path uses scale and pose priors instead of multi-view triangulation.
+
+## Installation
+
+Use `uv` to create two isolated environments: **Python 3.10** for geometry and MANO fitting, and **Python 3.12** for MediaPipe. FFmpeg is available through `imageio-ffmpeg`; a system installation is also supported.
+
+### First-time setup
+
+Run from the project directory in Windows PowerShell:
+
+```powershell
+git clone https://github.com/1766293661/Ego-Metric-Hand.git ego_hand_calibration
+cd ego_hand_calibration
+uv sync --locked --python 3.10
+uv sync --project environments/mediapipe --locked --python 3.12
+```
+
+### Subsequent sessions
+
+After dependencies are installed, activate the main environment:
+
+```powershell
+cd path\to\ego_hand_calibration
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+& .\.venv\Scripts\Activate.ps1
+```
+
+On Linux/macOS, use the same `uv sync` commands and activate with `source .venv/bin/activate`. You can also replace `python` in the commands below with `uv run --locked python` without activating the environment.
+
+The pipeline discovers `environments/mediapipe/.venv` automatically. To use another worker environment, set `--mediapipe-python /path/to/python`.
+
+The exported [main requirements](requirements.txt) and [MediaPipe requirements](environments/mediapipe/requirements.txt) are provided for review and migration. They target separate Python environments and should not be combined. Prefer `uv sync --locked`: it preserves the CPU PyTorch index and Chumpy build dependencies, which a requirements file cannot fully represent. Regenerate each requirements file using the `uv export` command in its header after changing dependencies.
+
+Download the pinned official MediaPipe task:
+
+```bash
+python scripts/download_models.py
+```
+
+The downloader verifies SHA256 and downloads only the MediaPipe task.
+
+### Model assets and third-party terms
+
+This repository does not distribute MANO model files, WiLoR weights, personal calibration profiles, or source recordings. Obtain the appropriate permissions and model assets from the [official MANO website](https://mano.is.tue.mpg.de/), then place `MANO_RIGHT.pkl` and `MANO_LEFT.pkl` in `models/mano/`. Alternatively, specify `--mano-model right=... --mano-model left=...`. A single-hand run needs only the corresponding model.
+
+**WiLoR is optional and used only for photo-based β estimation.** It is unnecessary when importing an existing β and scale. To use the adapter, follow the [official WiLoR repository](https://github.com/rolpotamias/WiLoR) to obtain its code, weights, and environment, and set `wilor_repo` explicitly in the subject calibration guide. The adapter expects `pretrained_models/wilor_final.ckpt`, `pretrained_models/model_config.yaml`, and the upstream assets in `mano_data/` under that directory. Do not commit these assets to this repository.
+
+The MIT license covers this project's original code only. It does not replace the terms of MANO, SMPL-X, WiLoR, or other dependencies. Users must verify the permissions applicable to their use. Annotations are automatic estimates: occlusion, detector errors, and calibration errors affect the result, and no accuracy level is guaranteed for every input. See [THIRD_PARTY.md](THIRD_PARTY.md).
+
+## Data preparation
+
+Run the following commands from the project root. Ordinary input and output paths are resolved relative to that directory. In the explicit-parameter workflow, relative MANO paths are resolved from the calibration guide's directory; the optional photo adapter currently resolves its asset paths from the working directory.
+
+### Calibrate each person's hands once
+
+See the [calibration guide](docs/calibration.md) for capture requirements, a ruler correspondence example, complete configuration templates, and result checks.
+
+![Illustrative hand and ruler setup for calibration](docs/assets/calibration_setup.svg)
+
+Choose the workflow that matches your available evidence:
+
+| Available evidence | Configuration | What the command does |
+|---|---|---|
+| Independently estimated β and global scale for each hand | [Parameter example](configs/calibration/subject.example.json) | Registers the supplied parameters; no photo inference |
+| Independent β and measured MCP5-to-MCP17 width | [Metric example](configs/calibration/subject.metric.example.json) | Computes global scale using the corresponding MANO model |
+| Clear hand photographs and a verified metric reference | [Photo example](configs/calibration/subject.photos.example.json) | Runs the optional WiLoR adapter and aligns scale using reviewed planar ruler correspondences |
+
+For a new subject, capture both hands flat on a table, fingers relaxed and separated, with an accurately measured ruler in approximately the same plane. One clear photo can be processed, but several distinct, sharp views make it easier to check consistency. The ruler can be diagonal. A full planar homography needs at least four matching **noncollinear** pixel/mm points; ticks along only one edge are insufficient. Ruler dimensions are specific to the ruler, not fixed at 28 mm. Photo calibration requires reviewed correspondences; placing a ruler in the frame does not make this step automatic.
+
+Edit [configs/calibration/subject.example.json](configs/calibration/subject.example.json). For each hand, provide an independent 10-dimensional `betas` vector and **either** `scale` **or** a measured `mcp_width_mm`. The example's zero β and scale of 1 are placeholders, **not a completed personal calibration**.
+
+```bash
+python run_pipeline.py --config configs/multiview.json --stage calibrate --input . --subject example_person --hands both --calibration-config configs/calibration/subject.example.json
+```
+
+The command creates `right.json`, `left.json`, and `subject.json` under `calibration/subjects/example_person/`. Reuse that profile for the same person's recordings. Replacing an existing profile requires `--overwrite-calibration`.
+
+Use `--hands right`, `--hands left`, or `--hands both` explicitly. Calibrate the two hands independently; do not substitute a mirrored model or the other hand's shape parameters.
+
+`mcp_width_mm` denotes the neutral-hand distance between the index MCP (5) and little-finger MCP (17). It aligns global scale after β is fixed and requires the corresponding `mano_model_paths` in the calibration guide. These paths are relative to that guide. A ruler may be placed at an angle, but planar correspondences and units must be checked, with the hand and ruler approximately coplanar. A ruler alone cannot recover personal β or individual bone lengths.
+
+Photo-based β estimation is an optional WiLoR adapter requiring an explicitly configured repository, weights, and dependencies. The base installation does not provide that capability automatically; importing calibrated β and scale does not require WiLoR.
+
+## Usage
+
+### Single-camera input
+
+Set the input, subject, and camera calibration paths in [configs/monocular.json](configs/monocular.json), then run:
+
+```bash
+python run_pipeline.py --config configs/monocular.json
+```
+
+Command-line options can override the configuration:
+
+```bash
+python run_pipeline.py --config configs/monocular.json --mode mono --input data/monocular/clip.mp4 --cameras cam0 --camera-calibration configs/cameras/monocular.example.json --subject example_person --hands right
+```
+
+Select exactly one camera. Supply its real `K`, `D`, distortion model, and image resolution; the [example calibration](configs/cameras/monocular.example.json) only documents the format. Without a timestamp file, the pipeline uses and records an FPS-derived time axis. Extrinsics are identity in the camera's own coordinate system. Two-hand runs use separate trajectory association. Cross-view IMAGE recovery is a multi-view feature and is disabled in the mono configuration.
+
+### Multi-camera input
+
+Prepare at least two synchronized videos, each with one integer capture timestamp in nanoseconds per frame:
+
+```text
+data/multiview/recording01/
+├── cam0.mp4
+├── cam0.txt
+├── cam1.mp4
+├── cam1.txt
+├── cam2.mp4
+└── cam2.txt
+```
+
+Layouts such as `camera/cam0/cam0.mp4` are also supported. Camera IDs may be `cam0`, `cam1`, or `m00` through `m04`. Multi-view input requires capture timestamps; an FPS-derived timeline cannot substitute for synchronization.
+
+Edit [configs/multiview.json](configs/multiview.json) and supply real [camera calibration](configs/cameras/multiview.example.json):
+
+```bash
+python run_pipeline.py --config configs/multiview.json
+```
+
+All extrinsics share one reference frame:
+
+```text
+X_camera = R_camera_reference * X_reference + t_camera_reference
+```
+
+Translation is in meters. The reference camera has identity extrinsics; other cameras need real physical baselines. Standard and fisheye cameras can be mixed. Four distortion coefficients alone do not identify the lens model, so set `distortion_model` explicitly.
+
+`reference_camera_id` selects the synchronization timeline. `display_camera_id` selects the view used for exported overlays, while every camera in `camera_ids` contributes to fitting. When the input is a parent directory containing multiple recordings, recordings are sorted by directory name and exported as `ego01`, `ego02`, and so on.
+
+## Configuration and performance
+
+| Configuration / CLI option | Purpose |
+|---|---|
+| `input_mode` / `--mode` | `mono`, `multiview`, or `auto` based on camera count |
+| `input_path` / `--input` | Video, recording directory, or parent directory of recordings |
+| `camera_ids` / `--cameras` | Cameras contributing to optimization |
+| `reference_camera_id` / `--reference-camera` | Synchronization reference camera |
+| `display_camera_id` / `--display-camera` | View used for exported videos |
+| `subject_id` / `--subject` | Personal calibration profile |
+| `hands` / `--hands` | `right`, `left`, or `both` |
+| `workers` / `--workers` | Concurrent camera extraction processes |
+| `recovery.workers` | Concurrent camera recovery workers, 1–3 |
+| `optimizer.hand_workers` / `--hand-workers` | Concurrent hand fitting processes, 1 or 2 |
+| `optimizer.threads` / `--optimizer-threads` | Numerical CPU threads per fitting process |
+| `mediapipe.min_*_confidence` | Detection, presence, and tracking thresholds, not landmark accuracy scores |
+| `quality_gate` | Minimum observations, coverage, and maximum internal gap |
+| `run_tag` / `--run-tag` | Separate cache namespace for a parameter variant |
+
+Undistortion, 2D extraction, and final 3D smoothing are enabled by default. Start with a short extraction run to check your input:
+
+```bash
+python run_pipeline.py --config configs/monocular.json --stage extract --max-frames 120
+python run_pipeline.py --help
+```
+
+On a resource-constrained machine, start with one camera worker, one recovery worker, one hand worker, and 1–2 numerical threads. Increase concurrency if resources permit; more threads do not always improve throughput. The current MediaPipe worker uses CPU inference; GPU batching is not implemented.
+
+## Quality checks and outputs
+
+The quality gate evaluates each requested hand between its first and last usable observations, allowing the hand to be out of frame at the beginning or end. Defaults require at least 8 observed frames, 50% coverage within that interval, and no internal gap longer than 1 second. Multi-view runs also check geometric support. Passing the gate establishes observability, not the correctness of every joint.
+
+An accepted recording produces one video per annotation type, using the selected display camera:
+
+```text
+outputs/example_person/ego01/
+├── ego01_2d.mp4
+├── ego01_joint.mp4
+├── ego01_mano.mp4
+├── ego01.log
+├── 位姿记录/          poses.npz / poses.jsonl / metadata.json
+└── video/             rectified display video / updated camera parameters
+```
+
+The `位姿记录` directory name is retained for compatibility and contains pose records. The 2D video shows detector observations; the joint and MANO videos project the fitted 3D result, using all selected cameras as constraints in a multi-view run.
+
+If 2D quality is insufficient, only these public outputs are produced:
+
+```text
+outputs/example_person/ego01/
+├── ego01_2d.mp4
+└── ego01.log           rejection reasons and processing status
+```
+
+MANO fitting, 3D smoothing, and projection exports are skipped. Previous 3D outputs are moved to the cache to avoid confusion. A structured report is written to `.cache/runs/.../2d_quality.json`, with summary status `rejected_2d_quality` and `annotation_complete=false`.
+
+3D coordinates are in meters; MANO rotations are axis-angle vectors in radians. Internal gaps use CubicSpline translation and SO(3) SLERP rotation interpolation, with no extrapolation at either end. Priors, interpolation, and smoothing cannot create ground-truth observations of occluded joints.
+
+## Development
+
+```text
+run_pipeline.py           unified entry point
+src/ego_hand_pipeline/    loading, extraction, identity, quality checks, fitting, export
+configs/                 run, camera, and subject calibration examples
+environments/mediapipe/   isolated SDK environment
+scripts/                 model download and general evaluation tools
+tests/                   synthetic geometry and pipeline tests
+docs/assets/             small showcase assets
+```
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Default tests use synthetic data and do not require private recordings. Tests requiring real MANO assets are skipped unless `EGO_HAND_TEST_ASSETS` is set explicitly. Source videos, personal calibration, model weights, environments, and historical reports are excluded from the repository.
+
+See the [path portability guide](docs/path_portability.md) for path-search expressions, `argparse`/`pathlib` examples, and handling files already tracked by Git. Push the project directory directly as a Git repository; no source ZIP is needed. Local MP4 files are ignored except for the explicitly allowed documentation preview.
+
+## License
+
+Original project code is licensed under [MIT](LICENSE). MANO, SMPL-X, MediaPipe, and model weights retain their respective terms; publishing this pipeline does not extend those permissions. See [THIRD_PARTY.md](THIRD_PARTY.md).

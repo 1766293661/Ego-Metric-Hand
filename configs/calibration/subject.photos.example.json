@@ -1,0 +1,29 @@
+{
+  "subject_id": "example_person",
+  "wilor_repo": "./external/WiLoR",
+  "mediapipe_model_path": "./models/mediapipe/hand_landmarker.task",
+  "mano_model_paths": {
+    "right": "./models/mano/MANO_RIGHT.pkl",
+    "left": "./models/mano/MANO_LEFT.pkl"
+  },
+  "threads": 2,
+  "metric_reference": {
+    "ruler_width_mm": 28.0,
+    "width_confirmed": false
+  },
+  "images": [
+    {
+      "file": "both_flat_01.jpg",
+      "use_for_beta": true,
+      "plane": {
+        "manually_reviewed": false,
+        "coplanarity_assumed": true,
+        "resolution": [1600, 1200],
+        "ruler_width_mm": 28.0,
+        "image_points": [[300, 300], [1100, 300], [1100, 524], [300, 524]],
+        "plane_points_mm": [[0, 0], [100, 0], [100, 28], [0, 28]]
+      }
+    }
+  ],
+  "example_only": "Synthetic image coordinates and ruler dimensions. Replace them with reviewed correspondences from the exact input image, then confirm the ruler width and manual-review flags. Run from the project root; photo-adapter asset paths are relative to the working directory."
+}

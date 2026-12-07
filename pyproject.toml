@@ -1,0 +1,39 @@
+[project]
+name = "ego-metric-hand"
+version = "0.3.0"
+description = "Lightweight 3D hand annotation for egocentric video with multi-view geometry and anthropometric priors"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10,<3.11"
+dependencies = [
+    "torch==2.5.1",
+    "numpy==1.26.4",
+    "scipy==1.14.1",
+    "opencv-python==4.10.0.84",
+    "smplx==0.1.28",
+    "chumpy==0.70",
+    "tqdm==4.67.1",
+    "numba==0.61.2",
+    "imageio-ffmpeg>=0.5.1,<0.7",
+]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.uv]
+package = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.extra-build-dependencies]
+chumpy = ["pip", "numpy==1.26.4"]

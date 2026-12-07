@@ -1,0 +1,12 @@
+{
+  "reference_camera": "cam0",
+  "translation_unit": "m",
+  "cameras": {
+    "cam0": {
+      "K": [[600.0, 0.0, 640.0], [0.0, 600.0, 360.0], [0.0, 0.0, 1.0]],
+      "D": [0.0, 0.0, 0.0, 0.0, 0.0],
+      "distortion_model": "opencv",
+      "resolution": [1280, 720]
+    }
+  }
+}

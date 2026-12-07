@@ -1,0 +1,20 @@
+{
+  "input_mode": "multiview",
+  "input_path": "data/multiview/recording01",
+  "output_dir": "outputs/example_person",
+  "subject_id": "example_person",
+  "camera_ids": ["cam0", "cam1", "cam2"],
+  "reference_camera_id": "cam0",
+  "display_camera_id": "cam0",
+  "hands": "both",
+  "calibration_path": "configs/cameras/multiview.example.json",
+  "mediapipe": {"model_path": "models/mediapipe/hand_landmarker.task", "input_image_space": "raw"},
+  "mano_model_paths": {"right": "models/mano/MANO_RIGHT.pkl", "left": "models/mano/MANO_LEFT.pkl"},
+  "tracking": {"identity_mode": "sdk", "multiview_identity": true, "multiview_single_view_continuation": true, "identity_reference_view_fallback": true, "identity_reacquisition": true},
+  "recovery": {"enabled": true, "workers": 2, "roi_enabled": true, "max_calls_per_frame": 8},
+  "workers": 2,
+  "batch_workers": 1,
+  "optimizer": {"hand_workers": 2, "threads": 2, "iterations": 200, "geometric_quality": true, "translation_parameter_scale_m": 0.1, "local_rotation_acceleration_weight": 1.0},
+  "quality_gate": {"enabled": true, "min_observed_frames": 8, "min_active_coverage": 0.5, "max_internal_gap_s": 1.0, "min_multiview_support_ratio": 0.1},
+  "run_tag": "multiview"
+}

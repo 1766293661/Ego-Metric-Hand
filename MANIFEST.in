@@ -1,0 +1,7 @@
+include run_pipeline.py README.md README_zh.md LICENSE THIRD_PARTY.md uv.lock requirements.txt .gitignore
+recursive-include configs *.json
+recursive-include docs *.md *.jpg *.png *.svg *.gif *.mp4
+recursive-include environments *.toml uv.lock *.md requirements.txt
+recursive-include scripts *.py
+recursive-include tests *.py
+recursive-exclude * __pycache__ *.pyc *.pyo

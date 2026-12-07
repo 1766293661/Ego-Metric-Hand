@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680" role="img" aria-labelledby="title description">
+  <title id="title">Ego-Metric-Hand pipeline overview</title>
+  <desc id="description">Streaming video input feeds MediaPipe observations, trajectory association, point rectification, optional cross-view association and detection recovery. A quality gate passes supported observations to fixed-shape MANO fitting with personal calibration, or exports only 2D and a log on rejection. Fitting optimizes pose and translation and exports joint and MANO projections, pose records, and camera metadata.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0 0 L9 4.5 L0 9 Z" fill="#64748b"/>
+    </marker>
+    <marker id="passArrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0 0 L9 4.5 L0 9 Z" fill="#238369"/>
+    </marker>
+    <marker id="rejectArrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0 0 L9 4.5 L0 9 Z" fill="#b45c48"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="680" rx="16" fill="#f7f9fc"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#14243b">
+    <text x="28" y="42" font-size="28" font-weight="700">Ego-Metric-Hand</text>
+    <text x="28" y="71" font-size="16" fill="#53657c">Streaming observations + calibrated geometry + personal physical priors</text>
+    <rect x="1048" y="25" width="124" height="30" rx="15" fill="#e4f3ed"/>
+    <text x="1110" y="45" text-anchor="middle" fill="#1d6e57" font-size="14" font-weight="700">CPU-ready</text>
+
+    <rect x="28" y="108" width="244" height="188" rx="14" fill="#ffffff" stroke="#d4deeb"/>
+    <circle cx="54" cy="137" r="13" fill="#e8effd"/>
+    <text x="54" y="142" text-anchor="middle" font-size="13" font-weight="700" fill="#2f60a1">1</text>
+    <text x="76" y="143" font-size="18" font-weight="700">Recording input</text>
+    <text x="48" y="178" font-size="15">One or more camera videos</text>
+    <text x="48" y="205" font-size="15">Intrinsics K + distortion D</text>
+    <text x="48" y="232" font-size="15">Multi-view: extrinsics T</text>
+    <text x="48" y="259" font-size="15">+ synchronized timestamps</text>
+    <path d="M273 201 L308 201" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <rect x="312" y="108" width="402" height="188" rx="14" fill="#ffffff" stroke="#d4deeb"/>
+    <circle cx="338" cy="137" r="13" fill="#e8effd"/>
+    <text x="338" y="142" text-anchor="middle" font-size="13" font-weight="700" fill="#2f60a1">2</text>
+    <text x="360" y="143" font-size="18" font-weight="700">2D observations</text>
+    <text x="332" y="177" font-size="15">MediaPipe VIDEO on original image pixels</text>
+    <text x="332" y="203" font-size="15">Trajectory identity + point rectification (new_K)</text>
+    <text x="332" y="229" font-size="15">Cross-view identity association, where enabled</text>
+    <text x="332" y="255" font-size="15">Missing-only IMAGE recovery, where enabled</text>
+    <text x="332" y="279" font-size="12" fill="#64748b">Accepted observations retain their provenance.</text>
+    <path d="M715 201 L750 201" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <rect x="754" y="108" width="418" height="188" rx="14" fill="#eef7f3" stroke="#badbce"/>
+    <circle cx="780" cy="137" r="13" fill="#d5ecdf"/>
+    <text x="780" y="142" text-anchor="middle" font-size="13" font-weight="700" fill="#216b52">3</text>
+    <text x="802" y="143" font-size="18" font-weight="700">2D quality gate</text>
+    <text x="774" y="178" font-size="15">Coverage, internal gaps, collapsed skeletons</text>
+    <text x="774" y="205" font-size="15">Cross-view geometry checks in multi-view mode</text>
+    <text x="774" y="232" font-size="15">Uses current observations, not invented pixels</text>
+    <text x="774" y="265" font-size="13" fill="#3a6958">Observability checks are not an accuracy certificate.</text>
+
+    <path d="M960 297 L960 320 L556 320 L556 355" fill="none" stroke="#238369" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#passArrow)"/>
+    <rect x="702" y="309" width="61" height="22" rx="8" fill="#eef7f3"/>
+    <text x="732" y="325" text-anchor="middle" font-size="13" font-weight="700" fill="#216b52">PASS</text>
+
+    <rect x="28" y="360" width="264" height="204" rx="14" fill="#f0eefb" stroke="#d7d0ed"/>
+    <text x="48" y="394" font-size="18" font-weight="700">Personal calibration</text>
+    <text x="48" y="429" font-size="15">Independent left / right shape β</text>
+    <text x="48" y="456" font-size="15">Global scale from metric evidence</text>
+    <text x="48" y="490" font-size="14" fill="#665b84">Fixed during sequence fitting</text>
+    <text x="48" y="517" font-size="14" fill="#665b84">Reused for the same subject</text>
+    <path d="M293 462 L328 462" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <rect x="332" y="360" width="448" height="204" rx="14" fill="#ffffff" stroke="#d4deeb"/>
+    <circle cx="358" cy="389" r="13" fill="#e8effd"/>
+    <text x="358" y="394" text-anchor="middle" font-size="13" font-weight="700" fill="#2f60a1">4</text>
+    <text x="380" y="395" font-size="18" font-weight="700">Fixed-shape MANO fitting</text>
+    <text x="352" y="430" font-size="15">Geometry / monocular-prior initialization</text>
+    <text x="352" y="457" font-size="15">LBFGS optimizes pose θ + translation t</text>
+    <text x="352" y="484" font-size="15">Reprojection + pose priors + temporal constraints</text>
+    <text x="352" y="511" font-size="15">Internal gap interpolation + 3D smoothing</text>
+    <text x="352" y="542" font-size="12" fill="#64748b">No extrapolation outside the supported hand interval.</text>
+    <path d="M781 462 L816 462" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <rect x="820" y="360" width="352" height="204" rx="14" fill="#ffffff" stroke="#d4deeb"/>
+    <circle cx="846" cy="389" r="13" fill="#e8effd"/>
+    <text x="846" y="394" text-anchor="middle" font-size="13" font-weight="700" fill="#2f60a1">5</text>
+    <text x="868" y="395" font-size="18" font-weight="700">Export</text>
+    <text x="840" y="430" font-size="15">2D observations / joint / MANO videos</text>
+    <text x="840" y="457" font-size="15">Pose records + processing logs</text>
+    <text x="840" y="484" font-size="15">Rectified display video + updated K</text>
+    <text x="840" y="521" font-size="13" fill="#64748b">One display view; all selected cameras</text>
+    <text x="840" y="541" font-size="13" fill="#64748b">contribute to multi-view fitting.</text>
+
+    <path d="M1173 202 L1187 202 L1187 602 L1172 602" fill="none" stroke="#b45c48" stroke-width="2" stroke-linejoin="round" marker-end="url(#rejectArrow)"/>
+    <rect x="1084" y="305" width="88" height="24" rx="8" fill="#fff0e9"/>
+    <text x="1128" y="322" text-anchor="middle" font-size="12" font-weight="700" fill="#98503e">REJECT</text>
+    <rect x="820" y="583" width="352" height="44" rx="10" fill="#fff0e9" stroke="#e8c9ba"/>
+    <text x="996" y="610" text-anchor="middle" font-size="15" font-weight="700" fill="#98503e">2D video + log only · skip 3D fitting</text>
+
+    <text x="28" y="610" font-size="14" fill="#53657c">Reliable 2D evidence and accurate camera calibration remain essential.</text>
+    <text x="28" y="641" font-size="13" fill="#64748b">The diagram groups processing stages. Optional recovery and identity strategies follow the run configuration.</text>
+  </g>
+</svg>

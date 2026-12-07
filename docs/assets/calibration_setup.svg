@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="570" viewBox="0 0 1000 570" role="img" aria-labelledby="title description">
+  <title id="title">Subject calibration capture setup and ruler plane correspondences</title>
+  <desc id="description">Schematic of two unmirrored hands resting on the same table as a diagonal ruler. A second panel shows four non-collinear ruler points matched to a 100 by 28 millimeter example rectangle. The dimensions are illustrative and must be measured for each ruler. Planar calibration is not anatomical ground truth.</desc>
+  <defs>
+    <path id="hand" d="M60 232 L60 188 C42 176 35 159 27 147 L6 116 C0 106 6 96 14 99 L48 133 L44 65 C43 51 57 48 61 61 L69 118 L69 30 C69 17 84 17 86 30 L92 117 L103 35 C105 22 119 25 118 39 L113 122 L130 70 C134 58 147 63 143 77 L130 159 C127 173 120 183 116 191 L116 232 Z"/>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="3.5" refY="3.5" orient="auto-start-reverse">
+      <path d="M0 0 L7 3.5 L0 7 Z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="570" fill="#f7f9fc"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="24" y="42" fill="#14243b" font-size="27" font-weight="700">Capture setup for subject calibration</text>
+    <text x="24" y="70" fill="#526278" font-size="15">Independent left/right hand shape + a measured metric reference</text>
+
+    <rect x="24" y="96" width="590" height="358" rx="14" fill="#ffffff" stroke="#dbe3ed"/>
+    <circle cx="51" cy="124" r="13" fill="#e5efff"/>
+    <text x="51" y="129" fill="#2761b1" text-anchor="middle" font-size="14" font-weight="700">1</text>
+    <text x="74" y="130" fill="#14243b" font-size="17" font-weight="700">Photograph the reference plane from above</text>
+    <text x="46" y="153" fill="#526278" font-size="13">Keep both hands flat and separate, with every fingertip visible.</text>
+
+    <use href="#hand" transform="translate(240 166) scale(-1 1)" fill="#e5efff" stroke="#3672bd" stroke-width="2.5" stroke-linejoin="round"/>
+    <use href="#hand" transform="translate(396 166)" fill="#e3f4ee" stroke="#288365" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M178 286 L110 303 M458 286 L526 303" fill="none" stroke="#91a4b9" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+    <g transform="translate(295 186) rotate(12)">
+      <rect x="0" y="0" width="50" height="180" rx="2" fill="#fff1c7" stroke="#b58c26" stroke-width="2"/>
+      <path d="M0 0 H18 M0 18 H10 M0 36 H10 M0 54 H10 M0 72 H10 M0 90 H18 M0 108 H10 M0 126 H10 M0 144 H10 M0 162 H10 M0 180 H18" stroke="#9b7722" stroke-width="1.5"/>
+      <text x="29" y="92" fill="#8b691e" font-size="12" text-anchor="middle" transform="rotate(-90 29 92)">Measured ruler</text>
+    </g>
+    <path d="M346 221 L329 237" stroke="#64748b" stroke-width="1.4" fill="none" marker-end="url(#arrow)"/>
+    <text x="348" y="210" fill="#526278" font-size="12">Diagonal is fine</text>
+    <text x="152" y="421" fill="#2761b1" text-anchor="middle" font-size="14" font-weight="700">Left hand</text>
+    <text x="485" y="421" fill="#23785d" text-anchor="middle" font-size="14" font-weight="700">Right hand</text>
+    <text x="319" y="442" fill="#526278" text-anchor="middle" font-size="12">Same table plane · no image mirroring · no hand overlap</text>
+
+    <rect x="632" y="96" width="344" height="358" rx="14" fill="#ffffff" stroke="#dbe3ed"/>
+    <circle cx="659" cy="124" r="13" fill="#e5efff"/>
+    <text x="659" y="129" fill="#2761b1" text-anchor="middle" font-size="14" font-weight="700">2</text>
+    <text x="682" y="130" fill="#14243b" font-size="17" font-weight="700">Review ruler correspondences</text>
+    <text x="652" y="153" fill="#526278" font-size="12">Match both edges to known metric coordinates.</text>
+    <text x="652" y="173" fill="#526278" font-size="12">Four points must not lie on a single line.</text>
+
+    <rect x="669" y="215" width="270" height="75.6" fill="#fff1c7" stroke="#b58c26" stroke-width="2"/>
+    <path d="M669 215 V229 M696 215 V224 M723 215 V224 M750 215 V224 M777 215 V224 M804 215 V229 M831 215 V224 M858 215 V224 M885 215 V224 M912 215 V224 M939 215 V229" stroke="#9b7722" stroke-width="1.3"/>
+    <g fill="#2761b1" stroke="#ffffff" stroke-width="1.5">
+      <circle cx="669" cy="215" r="5"/>
+      <circle cx="939" cy="215" r="5"/>
+      <circle cx="939" cy="290.6" r="5"/>
+      <circle cx="669" cy="290.6" r="5"/>
+    </g>
+    <g fill="#2761b1" font-size="12" font-weight="700">
+      <text x="669" y="201">A (0, 0)</text>
+      <text x="939" y="201" text-anchor="end">B (100, 0)</text>
+      <text x="939" y="312" text-anchor="end">C (100, 28)</text>
+      <text x="669" y="312">D (0, 28)</text>
+    </g>
+    <text x="804" y="261" fill="#8b691e" text-anchor="middle" font-size="14">Known ruler width</text>
+    <path d="M673 336 H935" stroke="#64748b" stroke-width="1.3" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <text x="804" y="357" fill="#526278" text-anchor="middle" font-size="13">Example span: 100 mm</text>
+    <text x="652" y="389" fill="#14243b" font-size="13" font-weight="700">Illustrative only: 100 mm × 28 mm.</text>
+    <text x="652" y="410" fill="#526278" font-size="12">Measure your ruler; 28 mm is not a default.</text>
+    <text x="652" y="432" fill="#526278" font-size="12">Use the same A–B–C–D order in both arrays.</text>
+
+    <rect x="24" y="474" width="952" height="72" rx="12" fill="#eaf0f7"/>
+    <text x="44" y="502" fill="#14243b" font-size="14" font-weight="700">A homography measures the reference plane, not anatomical ground truth.</text>
+    <text x="44" y="526" fill="#526278" font-size="13">Lifted fingers, lens distortion, and incorrect ruler points can bias scale. Hand outlines here are schematic.</text>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+{
+  "subject_id": "example_person",
+  "hand_parameters": {
+    "right": {"betas": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "scale": 1.0},
+    "left": {"betas": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "scale": 1.0}
+  },
+  "example_only": "Neutral placeholder values; replace with independently calibrated shape and scale for each physical hand."
+}

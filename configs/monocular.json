@@ -1,0 +1,19 @@
+{
+  "input_mode": "mono",
+  "input_path": "data/monocular/clip.mp4",
+  "output_dir": "outputs/example_person",
+  "subject_id": "example_person",
+  "camera_ids": ["cam0"],
+  "reference_camera_id": "cam0",
+  "hands": "right",
+  "calibration_path": "configs/cameras/monocular.example.json",
+  "mediapipe": {"model_path": "models/mediapipe/hand_landmarker.task", "input_image_space": "raw"},
+  "mano_model_paths": {"right": "models/mano/MANO_RIGHT.pkl", "left": "models/mano/MANO_LEFT.pkl"},
+  "tracking": {"identity_mode": "trajectory", "multiview_identity": false},
+  "recovery": {"enabled": false},
+  "workers": 1,
+  "batch_workers": 1,
+  "optimizer": {"hand_workers": 1, "threads": 2, "iterations": 200, "geometric_quality": true, "translation_parameter_scale_m": 0.1, "local_rotation_acceleration_weight": 1.0},
+  "quality_gate": {"enabled": true, "min_observed_frames": 8, "min_active_coverage": 0.5, "max_internal_gap_s": 1.0},
+  "run_tag": "monocular"
+}

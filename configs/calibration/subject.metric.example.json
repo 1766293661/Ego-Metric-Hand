@@ -1,0 +1,20 @@
+{
+  "subject_id": "example_person",
+  "mano_model_paths": {
+    "right": "../../models/mano/MANO_RIGHT.pkl",
+    "left": "../../models/mano/MANO_LEFT.pkl"
+  },
+  "hand_parameters": {
+    "right": {
+      "betas": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "mcp_width_mm": 65.0,
+      "provenance": {"note": "Replace with this person's independently estimated right-hand shape and measured MCP5-to-MCP17 width."}
+    },
+    "left": {
+      "betas": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "mcp_width_mm": 64.0,
+      "provenance": {"note": "Replace with this person's independently estimated left-hand shape and measured MCP5-to-MCP17 width."}
+    }
+  },
+  "example_only": "Synthetic placeholders, not a calibrated person. Model paths are relative to this JSON file. Supply either scale or mcp_width_mm for each hand, never both."
+}
