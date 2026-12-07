@@ -73,7 +73,7 @@ def frontend_source_hashes():
 def optimizer_source_hashes():
     """Numerical producer identity, including initialization and3D completion."""
     folder = Path(__file__).resolve().parent
-    names = ('optimization.py', 'fast_mano.py', 'pose_initialization.py', 'monocular_ray_initialization.py', 'pose_candidate_quality.py',
+    names = ('optimization.py', 'fast_mano.py', 'pose_initialization.py', 'monocular_ray_initialization.py', 'triangulation_uncertainty.py', 'pose_candidate_quality.py',
         'articulated_seed.py', 'observation_quality.py', 'exporting.py',
         'legacy/pose_model.py', 'legacy/optimize_multiview.py',
         'legacy/optimizer_observations.py', 'legacy/temporal_regularization.py',

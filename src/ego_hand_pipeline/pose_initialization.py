@@ -94,40 +94,123 @@ def triangulate_palm(data, *, max_reprojection_px=12.):
 
 
 def initialize_from_multiview(data, model, theta, translation):
-    """Seed a single robust palm rotation per window and same-frame wrist3D.
+    """Seed metric wrists using conditional depth uncertainty and a palm prior.
 
-    Finger rotations/beta/scale remain the caller's prior. Left-hand native
-    geometry supplies its own anatomical basis. Existing context should be
-    restored by the caller AFTER this initializer, preserving ordered history.
+    Well-conditioned triangulation is retained exactly. Weak depth is blended
+    with a same-image fixed-shape palm estimate along the reference wrist ray;
+    unavailable palm estimates retain the caller's fallback. These are numeric
+    seeds, never new observations or a claim of measured 3D ground truth.
     """
     poses = np.asarray(theta,np.float32).copy()
     wrist = np.asarray(translation,np.float32).copy()
     if poses.shape!=(len(wrist),48) or wrist.shape!=(len(poses),3):
         raise ValueError('Expected numerical theta[T,48] and translation[T,3] seeds')
+    original_theta, original_wrist = poses.copy(), wrist.copy()
+    fixed = np.asarray(data.get('fixed_seed_context_mask', np.zeros(len(wrist), bool)))
+    if fixed.shape != (len(wrist),) or fixed.dtype != np.bool_:
+        raise ValueError('fixed_seed_context_mask must contain boolean flags[T]')
     geometry = {key:np.asarray(data[key]) for key in ('keypoints','K','D','R','t','projection_kind')}
     for key in ('point_valid_mask','detection_valid','frame_indices'):
         if key in data:geometry[key]=np.asarray(data[key])
     points,residual,parallax = triangulate_palm(geometry)
-    metadata = {'method':'Same-frame calibrated ray triangulation with pair consensus, then robust window-constant palm rotation.',
+    valid = np.asarray(geometry.get('point_valid_mask', np.isfinite(geometry['keypoints']).all(-1)), bool).copy()
+    valid &= np.isfinite(geometry['keypoints']).all(-1)
+    if 'detection_valid' in geometry:
+        valid &= geometry['detection_valid'][:, :, None]
+    if 'frame_indices' in geometry:
+        valid &= geometry['frame_indices'][:, :, None] >= 0
+    # Prefer an explicitly named camera; otherwise the physical reference has
+    # identity extrinsics. No inference from camera names or baseline length.
+    camera_ids = list(data.get('camera_ids', []))
+    named_reference = data.get('reference_camera_id', data.get('reference_camera'))
+    if named_reference in camera_ids:
+        reference = camera_ids.index(named_reference)
+    else:
+        reference = int(np.argmin(np.linalg.norm(geometry['R']-np.eye(3), axis=(1, 2))
+                                  + np.linalg.norm(geometry['t'], axis=1)))
+    metadata = {'method':'Calibrated triangulation with conditional depth uncertainty and fixed-shape palm-ray fallback.',
         'new_2d_observations_created':False,'finger_pose_prior_changed':False,
+        'fixed_beta_scale_unchanged':True,
         'translation_frames':0,'rotation_frames':0,'palm_consensus_frames':0,
         'minimum_parallax_deg':.5,'maximum_inlier_reprojection_px':12.,
-        'context_policy':'Caller restores accepted previous-window context after initialization.',
+        'context_policy':'Accepted fixed context is retained exactly; caller may also restore its context afterward.',
         'triangulated_palm_points':int(np.isfinite(points).all(-1).sum()),
         'attempted_palm_points':int((np.asarray(geometry.get('point_valid_mask',
             np.isfinite(geometry['keypoints']).all(-1)))[:,:,PALM].sum(axis=1)>=2).sum()),
-        'rejected_palm_frames':0}
+        'rejected_palm_frames':0, 'depth_reference_view':reference,
+        'depth_uncertainty':[], 'fully_triangulated_depth_frames':0,
+        'blended_depth_frames':0, 'monocular_depth_frames':0,
+        'caller_fallback_depth_frames':0,
+        'uncertainty_assumptions':[
+            'First-order independent pixel noise with a 1px floor; calibrated cameras are treated as exact.',
+            'Relative depth sigma <=5% retains triangulation; >=25% uses the available palm prior.',
+            'Reliability is a heuristic blending strength, not measured accuracy or detector confidence.',
+            'Wrong correlated correspondences and calibration bias may evade this conditional estimate.']}
     metadata['rejected_or_unsupported_palm_points'] = metadata['attempted_palm_points']-metadata['triangulated_palm_points']
     good_wrist = np.isfinite(points[:,0]).all(-1)
-    # A wrist alone does not initialize orientation but gives an independent
-    # metric translation when supported by nonparallel views.
-    wrist[good_wrist] = points[good_wrist,0]
-    metadata['translation_frames'] = int(good_wrist.sum())
+    reliability = np.zeros(len(wrist), float)
+    from .triangulation_uncertainty import estimate_triangulation_uncertainty
+    for frame in range(len(wrist)):
+        if not good_wrist[frame]:
+            metadata['depth_uncertainty'].append(None)
+            continue
+        inliers = []
+        for view in np.flatnonzero(valid[frame,:,0]):
+            pixel = _project(points[frame,0], geometry, view)
+            if pixel is not None and np.linalg.norm(pixel-geometry['keypoints'][frame,view,0]) <= 12.:
+                inliers.append(int(view))
+        estimate = estimate_triangulation_uncertainty(points[frame,0],
+            {**geometry, 'observed_pixels':geometry['keypoints'][frame,:,0]},
+            inliers, reference_view=reference)
+        metadata['depth_uncertainty'].append(estimate)
+        reliability[frame] = estimate['depth_reliability'] if estimate['supported'] else 0.
+    metadata['depth_reliability'] = reliability.tolist()
+    strong = good_wrist & (reliability >= 1.) & ~fixed
+    weak = good_wrist & (reliability < 1.) & ~fixed
+    wrist[strong] = points[strong,0]
+    metadata['fully_triangulated_depth_frames'] = int(strong.sum())
+    # Only weak, genuinely triangulated frames request a monocular alternative.
+    # A single-view or zero-parallax input keeps the established honest fallback.
+    if weak.any():
+        from .monocular_ray_initialization import initialize_from_monocular_rays
+        mono = {key:geometry[key][reference:reference+1]
+                for key in ('K','D','R','t','projection_kind')}
+        mono['keypoints'] = geometry['keypoints'][:,reference:reference+1]
+        mono['point_valid_mask'] = valid[:,reference:reference+1].copy()
+        mono['point_valid_mask'][~weak] = False
+        mono['fixed_seed_context_mask'] = fixed
+        mono_pose, mono_wrist, mono_report = initialize_from_monocular_rays(
+            mono, model, poses, wrist)
+        metadata['monocular_depth_fallback'] = mono_report
+        accepted_depth = set(mono_report['translation_frame_indices'])
+        from .legacy.optimize_multiview import pixel_to_normalized_ray
+        for frame in np.flatnonzero(weak):
+            if frame not in accepted_depth or not valid[frame,reference,0]:
+                metadata['caller_fallback_depth_frames'] += 1
+                continue
+            camera_r = geometry['R'][reference]
+            camera_t = geometry['t'][reference]
+            measured_depth = (camera_r@points[frame,0]+camera_t)[2]
+            prior_depth = (camera_r@mono_wrist[frame]+camera_t)[2]
+            alpha = reliability[frame]
+            depth = alpha*measured_depth+(1-alpha)*prior_depth
+            ray = pixel_to_normalized_ray(geometry['keypoints'][frame,reference,0],
+                geometry['K'][reference],geometry['D'][reference],geometry['projection_kind'][reference])
+            if not np.isfinite(depth) or not .08 < depth < 3.:
+                metadata['caller_fallback_depth_frames'] += 1
+                continue
+            # A changed Z changes X and Y as well. Keep the complete wrist on
+            # the current reference-image ray instead of retaining noisy XY.
+            wrist[frame] = camera_r.T@(np.r_[ray*depth,depth]-camera_t)
+            poses[frame,:3] = mono_pose[frame,:3]
+            metadata['blended_depth_frames' if alpha > 0 else 'monocular_depth_frames'] += 1
+    metadata['translation_frames'] = (metadata['fully_triangulated_depth_frames']
+        +metadata['blended_depth_frames']+metadata['monocular_depth_frames'])
     with torch.inference_mode():
         neutral = model(torch.zeros((1,3),dtype=model.betas.dtype,device=model.betas.device),
             model.prior_pose_mean[None])['joints'][0].cpu().numpy()
-    rotations,frame_ids = [],[]
-    for frame in np.flatnonzero(good_wrist):
+    rotations,frame_ids,rotation_weights = [],[],[]
+    for frame in np.flatnonzero(good_wrist & (reliability > 0)):
         good = np.isfinite(points[frame,PALM]).all(-1)
         if good.sum()<3:
             continue
@@ -144,15 +227,17 @@ def initialize_from_multiview(data, model, theta, translation):
         if np.max(np.linalg.norm(source@rotation.T-target,axis=-1))>.06:
             metadata['rejected_palm_frames']+=1
             continue
-        rotations.append(rotation);frame_ids.append(frame)
+        rotations.append(rotation);frame_ids.append(frame);rotation_weights.append(reliability[frame])
     if not rotations:
-        metadata['fallback']='No sufficiently conditioned calibrated palm; preserve original rotation seed.'
+        metadata['rotation_frames'] = int(np.any(poses[:,:3] != original_theta[:,:3],axis=1).sum())
+        metadata['fallback']='No reliable triangulated palm rotation; retain monocular palm or caller orientation seeds.'
         return poses,wrist,metadata
     rotations = Rotation.from_matrix(np.asarray(rotations))
+    rotation_weights = np.asarray(rotation_weights)
     distances = np.asarray([(rotation.inv()*rotations).magnitude() for rotation in rotations])
-    medoid = int(np.argmin(np.median(distances,axis=1)))
+    medoid = int(np.argmin(np.average(distances,axis=1,weights=rotation_weights)))
     accepted = distances[medoid]<=np.deg2rad(45.)
-    consensus = rotations[accepted].mean()
+    consensus = rotations[accepted].mean(weights=rotation_weights[accepted])
     # Opposite palm normal is a possible poorly conditioned solution. Compare
     # complete current-image palm projections using the SAME measured targets.
     # This chooses a seed only; it never modifies observations or the loss.
@@ -161,24 +246,28 @@ def initialize_from_multiview(data, model, theta, translation):
     candidates.extend(consensus.as_matrix()@Rotation.from_rotvec(axis*np.pi).as_matrix() for axis in axes)
     def score(rotation):
         errors=[]
+        weights=[]
         for frame in range(len(poses)):
-            if not np.isfinite(wrist[frame]).all():continue
+            if reliability[frame] <= 0 or not np.isfinite(wrist[frame]).all():continue
             for view in range(geometry['keypoints'].shape[1]):
                 for joint in PALM:
                     target=geometry['keypoints'][frame,view,joint]
                     if not np.isfinite(target).all():continue
-                    if 'point_valid_mask' in geometry and not geometry['point_valid_mask'][frame,view,joint]:continue
+                    if not valid[frame,view,joint]:continue
                     predicted=_project(rotation@neutral[joint]+wrist[frame],geometry,view)
                     if predicted is not None:
                         errors.append(np.linalg.norm(predicted-target))
-        return float(np.mean(np.minimum(errors,100.))) if errors else float('inf')
+                        weights.append(reliability[frame])
+        return float(np.average(np.minimum(errors,100.),weights=weights)) if errors else float('inf')
     scores=[score(rotation) for rotation in candidates]
     winner=int(np.argmin(scores))
     if not np.isfinite(scores[winner]):
         metadata['fallback']='No finite palm projection score; preserve original rotation seed.'
         return poses,wrist,metadata
-    poses[:,:3]=Rotation.from_matrix(candidates[winner]).as_rotvec()
-    metadata.update(rotation_frames=len(poses),palm_consensus_frames=int(accepted.sum()),
+    rotate = good_wrist & (reliability > 0) & ~fixed
+    poses[rotate,:3]=Rotation.from_matrix(candidates[winner]).as_rotvec()
+    poses[fixed],wrist[fixed] = original_theta[fixed],original_wrist[fixed]
+    metadata.update(rotation_frames=int((rotate | np.any(poses[:,:3] != original_theta[:,:3],axis=1)).sum()),palm_consensus_frames=int(accepted.sum()),
         consensus_source_frames=[int(frame) for frame,keep in zip(frame_ids,accepted) if keep],
         candidate_palm_mean_clipped_error_px=scores,selected_rotation_candidate=winner,
         triangulated_wrist_reprojection_mean_px=float(np.nanmean(residual[:,0])) if good_wrist.any() else None,

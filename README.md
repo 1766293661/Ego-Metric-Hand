@@ -182,6 +182,8 @@ Select exactly one camera. Supply its real `K`, `D`, distortion model, and image
 
 Single-camera fitting initializes wrist depth and palm orientation from calibrated MANO palm geometry and the observed joint rays. A PnP orientation estimate and a robust metric pair-distance fit replace the fixed-depth starting point where enough reliable palm anchors are available. Accepted previous-window context stays fixed, and unsupported frames retain a numerical fallback. Pose and translation then enter the existing reprojection, prior, and temporal fit. This initialization does not add a second viewpoint or resolve every monocular depth and palm-orientation ambiguity.
 
+Palm orientation initialization stays coherent even when an individual depth estimate is rejected. Committed context helps choose the orientation branch, and a soft penalty above a root angular speed of 12 rad/s discourages implausible framewise spins. It leaves slower wrist motion unpenalized by this additional term; it is a numerical safeguard, not a certified anatomical limit.
+
 ### Multi-camera input
 
 Prepare at least two synchronized videos, each with one integer capture timestamp in nanoseconds per frame:
@@ -213,6 +215,10 @@ X_camera = R_camera_reference * X_reference + t_camera_reference
 Translation is in meters. The reference camera has identity extrinsics; other cameras need real physical baselines. Standard and fisheye cameras can be mixed. Four distortion coefficients alone do not identify the lens model, so set `distortion_model` explicitly.
 
 `reference_camera_id` selects the synchronization timeline. `display_camera_id` selects the view used for exported overlays, while every camera in `camera_ids` contributes to fitting. When the input is a parent directory containing multiple recordings, recordings are sorted by directory name and exported as `ego01`, `ego02`, and so on.
+
+Triangulation initializes the fit; it is not an unconditional 3D target. The pipeline estimates conditional depth uncertainty from projection Jacobians, camera geometry, and an explicit pixel-noise assumption. Well-conditioned observations retain their triangulated seed. Weak depth geometry is blended with an available fixed-shape palm-ray seed; without a usable alternative, the numerical fallback is retained. Existing independent epipolar consensus masks inconsistent views or joints without overwriting raw observations.
+
+Depth reliability also controls a bounded extra acceleration penalty along the reference camera's optical axis, up to four times the base depth acceleration penalty. This does not force depth to be constant or monotonic, penalize ordinary constant-speed motion, or remove depth gradients from the 2D reprojection loss. The reliability uses a 1 px per-coordinate noise floor and a heuristic relative-depth-sigma transition from 5% to 25%; it is not a calibrated detector confidence or a ground-truth error bound. Camera calibration bias and correlated wrong correspondences can escape this estimate. Diagnostics are recorded in each initialization report.
 
 ## Configuration and performance
 

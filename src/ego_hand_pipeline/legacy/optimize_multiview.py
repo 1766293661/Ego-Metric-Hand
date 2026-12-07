@@ -43,6 +43,7 @@ class MultiviewConfig:
     angular_velocity_sigma_rad_s: float = 4.
     translation_velocity_sigma_m_s: float = .5
     temporal_velocity_weight: float = 0.
+    root_angular_speed_limit_rad_s: float = 0.
     translation_acceleration_sigma_m_s2: float = 5.
     angular_acceleration_sigma_rad_s2: float = 100.
     local_rotation_acceleration_weight: float = 0.
@@ -116,7 +117,8 @@ def multiview_masks(data,config):
     return inputs.measurement_mask,inputs.measurement_frames,inputs.usable
 
 
-def multiview_loss(theta,wrist_t,target,weights,timestamps,eligible,model,K,D,R,camera_t,config,*,projection_kind=None):
+def multiview_loss(theta,wrist_t,target,weights,timestamps,eligible,model,K,D,R,camera_t,config,*,projection_kind=None,
+                   depth_reliability=None,depth_axis=None):
     finite_pose=torch.isfinite(theta).all(-1)&torch.isfinite(wrist_t).all(-1)
     clean_theta=torch.where(finite_pose[:,None],theta,torch.zeros_like(theta))
     clean_wrist=torch.where(finite_pose[:,None],wrist_t,torch.zeros_like(wrist_t))
@@ -139,7 +141,8 @@ def multiview_loss(theta,wrist_t,target,weights,timestamps,eligible,model,K,D,R,
     barrier=(F.relu(.01-depth)/.01).square()
     reprojection=reprojection+100*(barrier*clean_weights).sum()/denominator
 
-    temporal,temporal_terms=acceleration_regularization(theta,wrist_t,local,timestamps,eligible,config)
+    temporal,temporal_terms=acceleration_regularization(theta,wrist_t,local,timestamps,eligible,config,
+        depth_reliability=depth_reliability,depth_axis=depth_axis)
     prior_per_frame=model.standardized_pose_coefficients(clean_theta[:,3:]).square().mean(-1)
     prior_mask=eligible&finite_pose
     prior=torch.where(prior_mask,prior_per_frame,torch.zeros_like(prior_per_frame)).sum()/prior_mask.sum().clamp_min(1)
@@ -184,6 +187,9 @@ def fit_multiview_sequence(data,model,theta0=None,translation0=None,config=None,
         raise ValueError('Loss scales, dt bound and depth must be positive')
     if min(config.temporal_weight,config.prior_weight,config.max_inferred_gap_s,config.temporal_velocity_weight)<0:
         raise ValueError('Loss weights and gap limit must be nonnegative')
+    if (not np.isfinite(config.root_angular_speed_limit_rad_s)
+            or config.root_angular_speed_limit_rad_s < 0):
+        raise ValueError('Root angular speed limit must be finite and nonnegative')
     if not np.isfinite(config.wrist_weight) or config.wrist_weight<=0:
         raise ValueError('Wrist reprojection weight must be positive and finite')
     if any(p.requires_grad for p in model.parameters()) or model.betas.requires_grad or model.scale.requires_grad:
@@ -240,6 +246,8 @@ def fit_multiview_sequence(data,model,theta0=None,translation0=None,config=None,
     weights=tensor(inputs.weights)
     timestamps=tensor((np.asarray(data['timestamps_ns'],dtype=np.int64)-int(data['timestamps_ns'][0]))/1e9)
     active=torch.as_tensor(usable,device=device,dtype=torch.bool)
+    depth_reliability = tensor(data['depth_reliability']) if 'depth_reliability' in data else None
+    depth_axis = tensor(data['depth_axis']) if 'depth_axis' in data else None
     fixed_beta=model.betas.clone()
     fixed_scale=model.scale.clone()
     torch.set_num_threads(config.threads)
@@ -280,7 +288,9 @@ def fit_multiview_sequence(data,model,theta0=None,translation0=None,config=None,
             pose,wrist=current()
             return multiview_loss(pose,wrist,target[context_start:end],weights[context_start:end],
                                   timestamps[context_start:end],active[context_start:end],model,K,D,R,camera_t,config,
-                                  projection_kind=projection_kind)
+                                  projection_kind=projection_kind,
+                                  depth_reliability=(depth_reliability[context_start:end] if depth_reliability is not None else None),
+                                  depth_axis=depth_axis)
         def closure():
             optimizer.zero_grad(set_to_none=True)
             loss,_=evaluate()

@@ -1,9 +1,11 @@
 """Metric mono seeds from rays: known geometry, missing data and outliers."""
 import unittest
+from unittest.mock import patch
 
 import cv2
 import numpy as np
 from scipy.spatial.transform import Rotation
+from scipy.optimize import least_squares
 import torch
 
 from ego_hand_pipeline.monocular_ray_initialization import initialize_from_monocular_rays, PALM
@@ -126,6 +128,44 @@ class MonocularRayInitializationTests(unittest.TestCase):
         np.testing.assert_allclose(wrist, truth, atol=3e-5)
         np.testing.assert_array_equal(data['keypoints'], original)
         self.assertEqual(report['ray_pair_count'], len(theta)*6)
+
+    def test_rejected_depth_keeps_a_coherent_palm_seed_instead_of_neutral_flips(self):
+        model, data, theta, fallback, rotation, truth = self.fixture()
+        calls = []
+        def alternating_failure(*args, **kwargs):
+            fit = least_squares(*args, **kwargs)
+            calls.append(None)
+            fit.success = len(calls) % 2 == 1
+            return fit
+        with patch('ego_hand_pipeline.monocular_ray_initialization.least_squares',
+                   side_effect=alternating_failure):
+            result, wrist, report = initialize_from_monocular_rays(data, model, theta, fallback)
+        self.assertEqual(report['rotation_frames'], len(theta))
+        self.assertEqual(report['translation_frames'], len(theta)//2)
+        self.assertEqual(report['rotation_frame_indices'], list(range(len(theta))))
+        self.assertEqual(report['translation_frame_indices'], list(range(0, len(theta), 2)))
+        np.testing.assert_allclose(Rotation.from_rotvec(result[:, :3]).as_matrix(),
+            np.tile(rotation, (len(theta), 1, 1)), atol=2e-5)
+        np.testing.assert_array_equal(wrist[1::2], fallback[1::2])
+        np.testing.assert_allclose(wrist[::2], truth[::2], atol=2e-6)
+
+    def test_fixed_context_anchors_a_contradictory_planar_candidate_branch(self):
+        model, data, theta, fallback, rotation, _ = self.fixture()
+        data['fixed_seed_context_mask'] = np.zeros(len(theta), bool)
+        data['fixed_seed_context_mask'][0] = True
+        theta[0, :3] = Rotation.from_matrix(rotation).as_rotvec()
+        opposite = rotation@Rotation.from_euler('y', 170., degrees=True).as_matrix()
+        def contradictory(source, target, rays, K, D, kind, limit):
+            return [{'rotation': opposite, 'wrist': np.array([0., 0., .5]),
+                'inliers': np.ones(len(source), bool), 'count': len(source), 'error': .1}]
+        with patch('ego_hand_pipeline.monocular_ray_initialization._palm_candidates',
+                   side_effect=contradictory):
+            result, _, report = initialize_from_monocular_rays(data, model, theta, fallback)
+        np.testing.assert_allclose(Rotation.from_rotvec(result[:, :3]).as_matrix(),
+            np.tile(rotation, (len(theta), 1, 1)), atol=2e-5)
+        np.testing.assert_array_equal(result[0], theta[0])
+        self.assertTrue(report['context_orientation_anchor_used'])
+        self.assertEqual(report['context_compatible_candidate_frames'], 0)
 
     def test_collapsed_or_missing_detection_preserves_fallback(self):
         model, data, theta, fallback, _, _ = self.fixture()

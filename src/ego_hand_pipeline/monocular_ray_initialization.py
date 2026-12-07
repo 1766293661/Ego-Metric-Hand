@@ -81,7 +81,9 @@ def initialize_from_monocular_rays(data, model, theta, translation, *,
     Inputs use the optimizer's ``[T, V, 21, ...]`` observation convention.
     Exactly one calibrated view is required. Relative palm geometry is rigid;
     a robust window orientation reduces framewise planar-PnP branch switches.
-    The caller's fixed context and every unsupported frame remain unchanged.
+    Fixed context and frames without a usable PnP hypothesis remain unchanged.
+    A rejected metric depth retains its fallback translation, but keeps the
+    coherent palm orientation rather than alternating with a neutral root.
     """
     poses = np.asarray(theta, np.float32).copy()
     wrists = np.asarray(translation, np.float32).copy()
@@ -124,6 +126,7 @@ def initialize_from_monocular_rays(data, model, theta, translation, *,
         'input_mode': 'mono', 'new_2d_observations_created': False,
         'fixed_beta_scale_unchanged': True, 'finger_pose_prior_changed': False,
         'translation_frames': 0, 'rotation_frames': 0, 'accepted_frames': 0,
+        'translation_frame_indices': [], 'rotation_frame_indices': [],
         'triangulated_palm_points': 0, 'ray_pair_count': 0, 'candidate_frames': 0,
         'fixed_context_frames': int(fixed.sum()), 'rejected_frames': 0,
         'monocular_ambiguity_resolved': False, 'metric_ground_truth_verified': False,
@@ -164,14 +167,41 @@ def initialize_from_monocular_rays(data, model, theta, translation, *,
         report['fallback'] = 'No current-image, noncollapsed metric palm supports a positive-depth seed.'
         return poses, wrists, report
     rotations = Rotation.from_matrix(np.asarray([row['rotation'] for row in records]))
-    distances = np.asarray([(item.inv()*rotations).magnitude() for item in rotations])
-    medoid = int(np.argmin(np.median(distances, axis=1)))
-    consensus_mask = distances[medoid] <= np.deg2rad(45.)
-    consensus = rotations[consensus_mask].mean().as_matrix()
+    if context_rotation is not None:
+        context = Rotation.from_matrix(context_rotation)
+        compatible = (context.inv()*rotations).magnitude() <= np.deg2rad(60.)
+        # Previous committed context participates in the numerical seed. A
+        # contradictory planar-PnP branch must not silently replace it merely
+        # because that branch occupies most of the current window.
+        if compatible.any():
+            considered = rotations[compatible]
+            distances = np.asarray([(item.inv()*considered).magnitude() for item in considered])
+            medoid = int(np.argmin(np.median(distances, axis=1)))
+            selected = (considered[medoid].inv()*rotations).magnitude() <= np.deg2rad(45.)
+            consensus_mask = compatible & selected
+            anchored = np.concatenate([rotations[consensus_mask].as_quat(), context.as_quat()[None]])
+            consensus = Rotation.from_quat(anchored).mean().as_matrix()
+        else:
+            consensus_mask = np.zeros(len(records), bool)
+            consensus = context_rotation.copy()
+        report['context_orientation_anchor_used'] = True
+        report['context_compatible_candidate_frames'] = int(compatible.sum())
+    else:
+        distances = np.asarray([(item.inv()*rotations).magnitude() for item in rotations])
+        medoid = int(np.argmin(np.median(distances, axis=1)))
+        consensus_mask = distances[medoid] <= np.deg2rad(45.)
+        consensus = rotations[consensus_mask].mean().as_matrix()
+        report['context_orientation_anchor_used'] = False
     reference_rotation = Rotation.from_matrix(R.T@consensus).as_rotvec()
     reprojection, metric_errors, depths = [], [], []
     for row in records:
         frame = row['frame']
+        # A valid current-image palm supplies an orientation seed even when
+        # its scalar depth fit is rejected. Resetting only rejected frames to
+        # root=0 creates alternating rotation basins within one fit window.
+        poses[frame, :3] = reference_rotation
+        report['rotation_frames'] += 1
+        report['rotation_frame_indices'].append(int(frame))
         keep = row['inliers']
         source, target, rays = (row[key][keep] for key in ('source', 'target', 'rays'))
         posed = source@consensus.T
@@ -201,13 +231,13 @@ def initialize_from_monocular_rays(data, model, theta, translation, *,
                 or np.median(pair_error/np.maximum(lengths, .005)) > .2):
             report['rejected_frames'] += 1
             continue
-        poses[frame, :3] = reference_rotation
         wrists[frame] = R.T@(shift-camera_t)
         reprojection.extend(np.linalg.norm(predicted-target, axis=-1).tolist())
         metric_errors.extend(pair_error.tolist()); depths.append(depth)
         report['accepted_frames'] += 1
+        report['translation_frame_indices'].append(int(frame))
         report['ray_pair_count'] += len(pairs)
-    report.update(translation_frames=report['accepted_frames'], rotation_frames=report['accepted_frames'],
+    report.update(translation_frames=report['accepted_frames'],
         palm_reprojection_median_px=float(np.median(reprojection)) if reprojection else None,
         ray_pair_residual_median_mm=float(np.median(metric_errors)*1000) if metric_errors else None,
         wrist_depth_median_m=float(np.median(depths)) if depths else None,

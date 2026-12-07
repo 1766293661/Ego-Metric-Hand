@@ -45,7 +45,9 @@ def _pose_candidate_metrics(data, result, model, config):
             tensor((data['timestamps_ns']-data['timestamps_ns'][0])*1e-9),
             torch.as_tensor(inputs.usable, dtype=torch.bool, device=model.betas.device), model,
             *[tensor(data[key]) for key in ('K', 'D', 'R', 't')], config,
-            projection_kind=data.get('projection_kind'))
+            projection_kind=data.get('projection_kind'),
+            depth_reliability=tensor(data['depth_reliability']) if 'depth_reliability' in data else None,
+            depth_axis=tensor(data['depth_axis']) if 'depth_axis' in data else None)
         clean = np.where(finite[:, None], theta, 0.)
         xyz = model(tensor(clean[:, :3]), tensor(clean[:, 3:]))['joints'] + tensor(np.where(finite[:, None], wrist, 0.))[:, None]
         uv = legacy.project_views(xyz, *[tensor(data[key]) for key in ('K', 'D', 'R', 't')],
@@ -433,6 +435,7 @@ class WindowOptimizer:
             outer_steps=int(self.options.get('outer_steps', 5)),
             wrist_weight=float(self.options.get('wrist_weight', 50.)),
             temporal_weight=float(self.options.get('temporal_weight', .2)),
+            root_angular_speed_limit_rad_s=12. if len(self.cameras) == 1 else 0.,
             translation_parameter_scale_m=float(self.options.get('translation_parameter_scale_m', 1.)),
             local_rotation_acceleration_weight=float(self.options.get('local_rotation_acceleration_weight', 0.)),
             score_threshold=float(self.options.get('score_threshold', .3)),
@@ -512,15 +515,16 @@ class WindowOptimizer:
                 candidates.append(data['R'][v].T @ (camera_point-data['t'][v]))
             if candidates:
                 translation[i] = np.median(candidates, axis=0)
-        if len(self.cameras) > 1:
-            from .pose_initialization import initialize_from_multiview
-            theta, translation, seed_report = initialize_from_multiview(seed_data, model, theta, translation)
         context_mask = np.zeros(n, bool)
         for i in range(n):
             context = self._context_seeds[side].get(int(data['timestamps_ns'][i]))
             if context is not None:
                 theta[i], translation[i] = context
                 context_mask[i] = True
+        seed_data['fixed_seed_context_mask'] = context_mask
+        if len(self.cameras) > 1:
+            from .pose_initialization import initialize_from_multiview
+            theta, translation, seed_report = initialize_from_multiview(seed_data, model, theta, translation)
         if len(self.cameras) == 1:
             from .monocular_ray_initialization import initialize_from_monocular_rays
             theta, translation, seed_report = initialize_from_monocular_rays(
@@ -528,6 +532,10 @@ class WindowOptimizer:
                 min_depth_m=self.config.min_wrist_depth_m)
         seed_report.update(side=side, first_timestamp_ns=int(data['timestamps_ns'][0]), frames=n)
         self.initialization_reports.append(seed_report)
+        if len(self.cameras) > 1 and 'depth_reliability' in seed_report:
+            data['depth_reliability'] = np.asarray(seed_report['depth_reliability'], np.float32)
+            reference_view = int(seed_report.get('depth_reference_view', 0))
+            data['depth_axis'] = data['R'][reference_view, 2].copy()
         data['initial_theta'], data['initial_translation_m'] = theta, translation
         # Already committed poses supply fixed temporal context in every fit,
         # independently of whether an optional articulated seed is enabled.
