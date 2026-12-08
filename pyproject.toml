@@ -1,7 +1,7 @@
 [project]
 name = "ego-metric-hand"
 version = "0.3.0"
-description = "Lightweight monocular and multi-view 3D hand annotation with camera geometry and personal physical priors"
+description = "High-precision 3D hand annotation with subject-specific metric calibration and MANO priors; CPU-ready for monocular and multi-view video"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10,<3.11"

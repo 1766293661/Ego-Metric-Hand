@@ -4,7 +4,7 @@
 
 [![Tests](https://github.com/1766293661/Ego-Metric-Hand/actions/workflows/tests.yml/badge.svg)](https://github.com/1766293661/Ego-Metric-Hand/actions/workflows/tests.yml)
 
-**Lightweight 3D hand annotation for monocular and multi-view egocentric video, with camera geometry and personal physical priors.**
+**High-precision 3D hand annotation powered by subject-specific metric calibration and MANO priors. Lightweight, CPU-ready, and built for monocular and multi-view egocentric video.**
 
 Ego-Metric-Hand combines MediaPipe landmarks, trajectory-based hand identity association, and fixed-shape MANO fitting with PyTorch LBFGS. Both input modes support single-hand and two-hand annotation, with independent calibration for each person's left and right hands. Multi-view mode also uses calibrated cross-view association and joint reprojection constraints.
 

@@ -4,7 +4,7 @@
 
 [![测试状态](https://github.com/1766293661/Ego-Metric-Hand/actions/workflows/tests.yml/badge.svg)](https://github.com/1766293661/Ego-Metric-Hand/actions/workflows/tests.yml)
 
-**面向单目与多目第一视角视频的轻量化手部三维标注管线，融合相机几何与个人物理先验。**
+**以个人实测物理尺度和 MANO 手部先验为核心，在轻量级 CPU 框架下实现高精度三维手部标注，支持单目与多目第一视角视频。**
 
 本项目支持单目和多目输入，两种模式均可标注单手或双手，采用 **MediaPipe 二维提取 → 手部轨迹与身份关联 → 固定个人手型与物理尺度 → MANO/LBFGS 三维拟合** 的处理流程。左右手分别标定；多目模式额外使用跨视角身份关联与联合重投影约束。
 
