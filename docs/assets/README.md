@@ -38,8 +38,7 @@ raw recording files are distributed with this visual showcase.
   native frame IDs for the still, video dimensions, and verification details.
 
 The reference renderings were supplied and identified as ViDiHand2 by the
-project owner. Ego-Metric-Hand uses m01/m02/m03 jointly and displays m02. The
-existing alignment matches image content rather than equal frame numbers:
+project owner. The existing alignment matches image content rather than equal frame numbers:
 reference frames 50-500 correspond to source frames 50-508, with source omissions
 left unfilled. The external renderings have no supplied capture timestamps,
 original-generation calibration, or 3D ground truth. This is a visual example

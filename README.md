@@ -12,13 +12,13 @@ MediaPipe extracts 2D landmarks, trajectory association maintains hand identity,
 
 ![Hand annotation detail](docs/assets/hand_detail.jpg)
 
-Selected multi-view predictions; preview images are cropped or downscaled. Exported videos retain source dimensions and frame count. [Asset notes](docs/assets/README.md).
+Selected annotation examples; preview images are cropped or downscaled. Exported videos retain source dimensions and frame count. [Asset notes](docs/assets/README.md).
 
 ## Visual comparison
 
 [![ViDiHand2 and Ego-Metric-Hand: matched joint and MANO hand crops](docs/assets/vidihand2_comparison_detail.jpg)](docs/assets/vidihand2_comparison.mp4)
 
-**Left: ViDiHand2 · Right: Ego-Metric-Hand.** Top: joint projections; bottom: MANO meshes. The same action is aligned by image content; Ego-Metric-Hand uses three cameras (`m01`, `m02`, `m03`) and displays `m02`.
+**Left: ViDiHand2 · Right: Ego-Metric-Hand.** Top: joint projections; bottom: MANO meshes. The same action is aligned by image content.
 
 [Play the full 7.5-second comparison](docs/assets/vidihand2_comparison.mp4) · [Full-frame screenshot](docs/assets/vidihand2_comparison_overview.jpg)
 

@@ -12,13 +12,13 @@
 
 ![双手标注局部效果](docs/assets/hand_detail.jpg)
 
-展示素材为多目预测结果，预览经过裁剪或缩小；正式视频保留原始尺寸与帧数。详见[素材说明](docs/assets/README.md)。
+展示素材为选取的标注结果，预览经过裁剪或缩小；正式视频保留原始尺寸与帧数。详见[素材说明](docs/assets/README.md)。
 
 ## 标注效果对照
 
 [![ViDiHand2 与 Ego-Metric-Hand 的关节和 MANO 手部对照](docs/assets/vidihand2_comparison_detail.jpg)](docs/assets/vidihand2_comparison.mp4)
 
-**左侧：ViDiHand2；右侧：Ego-Metric-Hand。** 上排为关节投影，下排为 MANO 网格。同一动作片段按画面内容对齐；本项目使用 `m01`、`m02`、`m03` 联合拟合，展示 `m02` 视角。
+**左侧：ViDiHand2；右侧：Ego-Metric-Hand。** 上排为关节投影，下排为 MANO 网格，同一动作片段按画面内容对齐。
 
 [播放完整 7.5 秒对比视频](docs/assets/vidihand2_comparison.mp4) · [查看完整画面截图](docs/assets/vidihand2_comparison_overview.jpg)
 
