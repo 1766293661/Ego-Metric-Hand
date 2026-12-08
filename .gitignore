@@ -25,6 +25,7 @@ reports/
 *.log
 *.mp4
 !docs/assets/annotation_preview.mp4
+!docs/assets/vidihand2_comparison.mp4
 pipeline_status.json
 fontlist*.json
 configs/local/

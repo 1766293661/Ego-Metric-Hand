@@ -14,6 +14,14 @@ MediaPipe extracts 2D landmarks, trajectory association maintains hand identity,
 
 Selected multi-view predictions; preview images are cropped or downscaled. Exported videos retain source dimensions and frame count. [Asset notes](docs/assets/README.md).
 
+## Visual comparison
+
+[![ViDiHand2 and Ego-Metric-Hand: matched joint and MANO hand crops](docs/assets/vidihand2_comparison_detail.jpg)](docs/assets/vidihand2_comparison.mp4)
+
+**Left: ViDiHand2 · Right: Ego-Metric-Hand.** Top: joint projections; bottom: MANO meshes. The same action is aligned by image content; Ego-Metric-Hand uses three cameras (`m01`, `m02`, `m03`) and displays `m02`.
+
+[Play the full 7.5-second comparison](docs/assets/vidihand2_comparison.mp4) · [Full-frame screenshot](docs/assets/vidihand2_comparison_overview.jpg)
+
 ## Technical highlights
 
 - **Personal metric priors.** Independent left/right β and measured global scale keep hand shape and bone dimensions consistent throughout a recording. MANO/LBFGS combines robust reprojection, a wrist anchor, statistical pose priors, and temporal constraints.

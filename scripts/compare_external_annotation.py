@@ -285,7 +285,7 @@ def export_comparison(external_videos, joint_video, mano_video, output, alignmen
     order = ['external0', 'joint'] + [f'external{i}' for i in range(1, len(external_videos))] + ['mano']
     labels = {f'external{i}': label for i, label in enumerate(external_labels or
               ['REFERENCE' if len(external_videos) == 1 else f'REFERENCE {i + 1}' for i in range(len(external_videos))])}
-    labels.update(joint='OURS JOINT', mano='OURS MANO')
+    labels.update(joint='Ego-Metric-Hand JOINT', mano='Ego-Metric-Hand MANO')
     output = Path(output).resolve()
     if output.suffix.lower() != '.mp4':
         raise ValueError('Output must be an MP4 file')

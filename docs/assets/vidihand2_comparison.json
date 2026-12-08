@@ -1,0 +1,54 @@
+{
+  "schema": "ego-metric-hand-visual-comparison/v1",
+  "reference": "Owner-supplied rendered videos identified by the project owner as ViDiHand2.",
+  "project": {
+    "name": "Ego-Metric-Hand",
+    "mode": "multi-view",
+    "cameras": [
+      "m01",
+      "m02",
+      "m03"
+    ],
+    "display_camera": "m02"
+  },
+  "panel_layout": {
+    "top_left": "ViDiHand2 | JOINTS",
+    "top_right": "Ego-Metric-Hand | JOINTS",
+    "bottom_left": "ViDiHand2 | MANO",
+    "bottom_right": "Ego-Metric-Hand | MANO"
+  },
+  "video": {
+    "file": "vidihand2_comparison.mp4",
+    "frames": 451,
+    "fps": 60.0,
+    "duration_seconds": 7.516666666666667,
+    "resolution": [
+      1600,
+      1200
+    ],
+    "audio": false,
+    "source_frames_dropped_or_repeated": false,
+    "full_decode_verified": true,
+    "sha256": "2c4c18f7b28ccdda8290da68cb76ebaf6279229efba73b27a8b46c66da9755de"
+  },
+  "still": {
+    "comparison_frame_index": 120,
+    "matched_native_frames": {
+      "ViDiHand2 | JOINTS": 170,
+      "Ego-Metric-Hand | JOINTS": 172,
+      "ViDiHand2 | MANO": 170,
+      "Ego-Metric-Hand | MANO": 172
+    },
+    "overview_file": "vidihand2_comparison_overview.jpg",
+    "detail_file": "vidihand2_comparison_detail.jpg",
+    "identical_crop_xywh_per_panel": [
+      700,
+      800,
+      600,
+      400
+    ]
+  },
+  "alignment": "Existing451-frame monotonic image correspondence; external frames50-500 matched to reference frames50-508. Missing source frames are not filled.",
+  "rendering_changes": "Panel title bands replaced; video/still overview resized proportionally; hand detail uses the same fixed crop in all four panels. No annotation pixels edited.",
+  "scope": "Visual illustration only; reference capture metadata and3D ground truth were not supplied. This is not a quantitative accuracy benchmark."
+}

@@ -14,6 +14,14 @@
 
 展示素材为多目预测结果，预览经过裁剪或缩小；正式视频保留原始尺寸与帧数。详见[素材说明](docs/assets/README.md)。
 
+## 标注效果对照
+
+[![ViDiHand2 与 Ego-Metric-Hand 的关节和 MANO 手部对照](docs/assets/vidihand2_comparison_detail.jpg)](docs/assets/vidihand2_comparison.mp4)
+
+**左侧：ViDiHand2；右侧：Ego-Metric-Hand。** 上排为关节投影，下排为 MANO 网格。同一动作片段按画面内容对齐；本项目使用 `m01`、`m02`、`m03` 联合拟合，展示 `m02` 视角。
+
+[播放完整 7.5 秒对比视频](docs/assets/vidihand2_comparison.mp4) · [查看完整画面截图](docs/assets/vidihand2_comparison_overview.jpg)
+
 ## 技术亮点
 
 - **个人物理先验。** 左右手分别固定 β 与实测全局尺度，保持整段视频的手型和骨骼尺寸一致。MANO/LBFGS 结合鲁棒重投影、手腕锚点、统计姿态先验与时序约束进行拟合。
