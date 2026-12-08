@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680" role="img" aria-labelledby="title description">
   <title id="title">Ego-Metric-Hand pipeline overview</title>
-  <desc id="description">Streaming video input feeds MediaPipe observations, trajectory association, point rectification, optional cross-view association and detection recovery. A quality gate passes supported observations to fixed-shape MANO fitting with personal calibration, or exports only 2D and a log on rejection. Fitting optimizes pose and translation and exports joint and MANO projections, pose records, and camera metadata.</desc>
+  <desc id="description">Monocular or synchronized multi-view video feeds MediaPipe observations, trajectory association, point rectification, optional cross-view association and detection recovery. A quality gate passes supported observations to fixed-shape MANO fitting with personal calibration, or exports only 2D and a log on rejection. Monocular rays or multi-view triangulation initialize pose and translation. Both modes export joint and MANO projections, pose records, and camera metadata.</desc>
   <defs>
     <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
       <path d="M0 0 L9 4.5 L0 9 Z" fill="#64748b"/>
@@ -15,7 +15,7 @@
   <rect width="1200" height="680" rx="16" fill="#f7f9fc"/>
   <g font-family="Arial, Helvetica, sans-serif" fill="#14243b">
     <text x="28" y="42" font-size="28" font-weight="700">Ego-Metric-Hand</text>
-    <text x="28" y="71" font-size="16" fill="#53657c">Streaming observations + calibrated geometry + personal physical priors</text>
+    <text x="28" y="71" font-size="16" fill="#53657c">Monocular or multi-view video + calibrated geometry + personal physical priors</text>
     <rect x="1048" y="25" width="124" height="30" rx="15" fill="#e4f3ed"/>
     <text x="1110" y="45" text-anchor="middle" fill="#1d6e57" font-size="14" font-weight="700">CPU-ready</text>
 
@@ -23,7 +23,7 @@
     <circle cx="54" cy="137" r="13" fill="#e8effd"/>
     <text x="54" y="142" text-anchor="middle" font-size="13" font-weight="700" fill="#2f60a1">1</text>
     <text x="76" y="143" font-size="18" font-weight="700">Recording input</text>
-    <text x="48" y="178" font-size="15">One or more camera videos</text>
+    <text x="48" y="178" font-size="15">Mono / multi-view videos</text>
     <text x="48" y="205" font-size="15">Intrinsics K + distortion D</text>
     <text x="48" y="232" font-size="15">Multi-view: extrinsics T</text>
     <text x="48" y="259" font-size="15">+ synchronized timestamps</text>
@@ -65,7 +65,7 @@
     <circle cx="358" cy="389" r="13" fill="#e8effd"/>
     <text x="358" y="394" text-anchor="middle" font-size="13" font-weight="700" fill="#2f60a1">4</text>
     <text x="380" y="395" font-size="18" font-weight="700">Fixed-shape MANO fitting</text>
-    <text x="352" y="430" font-size="15">Geometry / monocular-prior initialization</text>
+    <text x="352" y="430" font-size="15">Monocular rays / multi-view triangulation</text>
     <text x="352" y="457" font-size="15">LBFGS optimizes pose θ + translation t</text>
     <text x="352" y="484" font-size="15">Reprojection + pose priors + temporal constraints</text>
     <text x="352" y="511" font-size="15">Internal gap interpolation + 3D smoothing</text>
@@ -79,8 +79,8 @@
     <text x="840" y="430" font-size="15">2D observations / joint / MANO videos</text>
     <text x="840" y="457" font-size="15">Pose records + processing logs</text>
     <text x="840" y="484" font-size="15">Rectified display video + updated K</text>
-    <text x="840" y="521" font-size="13" fill="#64748b">One display view; all selected cameras</text>
-    <text x="840" y="541" font-size="13" fill="#64748b">contribute to multi-view fitting.</text>
+    <text x="840" y="521" font-size="13" fill="#64748b">Same export format for both modes.</text>
+    <text x="840" y="541" font-size="13" fill="#64748b">Multi-view: all selected cameras contribute.</text>
 
     <path d="M1173 202 L1187 202 L1187 602 L1172 602" fill="none" stroke="#b45c48" stroke-width="2" stroke-linejoin="round" marker-end="url(#rejectArrow)"/>
     <rect x="1084" y="305" width="88" height="24" rx="8" fill="#fff0e9"/>

@@ -1,7 +1,7 @@
 [project]
 name = "ego-metric-hand"
 version = "0.3.0"
-description = "Lightweight 3D hand annotation for egocentric video with multi-view geometry and anthropometric priors"
+description = "Lightweight monocular and multi-view 3D hand annotation with camera geometry and personal physical priors"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10,<3.11"

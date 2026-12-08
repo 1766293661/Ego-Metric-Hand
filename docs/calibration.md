@@ -74,14 +74,14 @@ This global factor preserves the model's proportions. It does not independently 
 
 ## Run calibration, then annotation
 
-Run from the project root after the installation steps in the README. Create a person-specific copy of the selected template, set `subject_id` to `person01`, and replace its example values. Keep personal guides in ignored `configs/local/`.
+Run from the project root after the installation steps in the README. Create a person-specific copy of the selected template, set `subject_id` to `person01`, and replace its example values. Keep personal guides in ignored `configs/local/`. The examples below use the monocular configuration; personal hand calibration is shared by both input modes and does not require a multi-camera recording.
 
 ### A. Existing β and scale
 
 Copy `subject.example.json` to `configs/local/person01.parameters.json`, edit it, then run:
 
 ```bash
-python run_pipeline.py --config configs/multiview.json --stage calibrate --input . --subject person01 --hands both --calibration-config configs/local/person01.parameters.json
+python run_pipeline.py --config configs/monocular.json --stage calibrate --input . --subject person01 --hands both --calibration-config configs/local/person01.parameters.json
 ```
 
 This registers parameters; it does not estimate them from a photo. No photo input is required for this route.
@@ -91,7 +91,7 @@ This registers parameters; it does not estimate them from a photo. No photo inpu
 Copy `subject.metric.example.json` to `configs/local/person01.metric.json`. Replace β, widths, and model paths, then run:
 
 ```bash
-python run_pipeline.py --config configs/multiview.json --stage calibrate --input . --subject person01 --hands both --calibration-config configs/local/person01.metric.json
+python run_pipeline.py --config configs/monocular.json --stage calibrate --input . --subject person01 --hands both --calibration-config configs/local/person01.metric.json
 ```
 
 For this parameter route, relative `mano_model_paths` are resolved against the **guide JSON's directory**. The template's `../../models/mano/` paths work from either `configs/calibration/` or `configs/local/`. A guide placed elsewhere needs corresponding path changes.
@@ -107,7 +107,7 @@ The optional adapter loads WiLoR into the **main Python process**. Install its r
 In the photo route, `wilor_repo`, explicit `mano_model_paths`, and `mediapipe_model_path` resolve relative to the **current working directory**, not the guide directory. Run from the project root as shown; the template expects `external/WiLoR`, `models/mano/`, and `models/mediapipe/` there.
 
 ```bash
-python run_pipeline.py --config configs/multiview.json --stage calibrate --input data/calibration/person01 --subject person01 --hands both --calibration-config configs/local/person01.photos.json
+python run_pipeline.py --config configs/monocular.json --stage calibrate --input data/calibration/person01 --subject person01 --hands both --calibration-config configs/local/person01.photos.json
 ```
 
 Use `--hands right` or `--hands left` for one hand, with that hand's evidence and model. Add `--overwrite-calibration` only when intentionally replacing an existing person's profile; the previous directory is backed up.
@@ -116,13 +116,21 @@ Use `--hands right` or `--hands left` for one hand, with that hand's evidence an
 
 ### Continue with annotation
 
-After successful calibration, update the annotation configuration with the real video input, camera calibration, and desired display camera. Reuse the same subject ID:
+After successful calibration, update the appropriate annotation configuration with the real video input and camera calibration. Reuse the same subject ID in either mode.
+
+For one camera:
+
+```bash
+python run_pipeline.py --config configs/monocular.json --input data/monocular/clip.mp4 --subject person01 --hands both
+```
+
+For synchronized cameras, also provide their shared extrinsics and select the desired display camera:
 
 ```bash
 python run_pipeline.py --config configs/multiview.json --input data/multiview/recording01 --subject person01 --hands both
 ```
 
-For one camera, use `configs/monocular.json` and `--hands right`, `left`, or `both` as appropriate. Personal hand calibration is reused across cameras; camera intrinsics, distortion, and rig extrinsics must match each recording setup.
+Use `--hands right`, `left`, or `both` as appropriate in either mode. Personal hand calibration is reused across cameras; intrinsics and distortion must match the recording camera, and multi-view extrinsics must match the rig.
 
 ## Review before reusing a profile
 

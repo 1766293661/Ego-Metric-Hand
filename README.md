@@ -4,11 +4,16 @@
 
 [![Tests](https://github.com/1766293661/Ego-Metric-Hand/actions/workflows/tests.yml/badge.svg)](https://github.com/1766293661/Ego-Metric-Hand/actions/workflows/tests.yml)
 
-**A lightweight, physically constrained 3D hand annotation pipeline for egocentric video, leveraging multi-view geometry and anthropometric priors.**
+**Lightweight 3D hand annotation for monocular and multi-view egocentric video, with camera geometry and personal physical priors.**
 
-Ego-Metric-Hand combines MediaPipe landmarks, camera geometry, cross-view hand identity association, and fixed-shape MANO fitting with PyTorch LBFGS. It supports single-camera and calibrated multi-camera recordings, with independent calibration for each person's left and right hands.
+Ego-Metric-Hand combines MediaPipe landmarks, trajectory-based hand identity association, and fixed-shape MANO fitting with PyTorch LBFGS. Both input modes support single-hand and two-hand annotation, with independent calibration for each person's left and right hands. Multi-view mode also uses calibrated cross-view association and joint reprojection constraints.
 
-When **2D observations are reliable and camera calibration is accurate**, personal hand shape and physical scale provide strong constraints for precise, image-aligned annotations with consistent bone proportions. Multi-view observations add depth constraints and help resolve occlusion. Accuracy still depends on the input: the project does not currently have a ground-truth benchmark establishing millimeter accuracy or superiority over a commercial system.
+When **2D observations are reliable and camera calibration is accurate**, personal hand shape and physical scale provide strong constraints for precise, image-aligned annotations with consistent bone proportions. Monocular mode uses calibrated joint rays and fixed MANO palm geometry to initialize depth and orientation; multi-view mode adds triangulation and observations from other viewpoints. Accuracy still depends on the input: the project does not currently have a ground-truth benchmark establishing millimeter accuracy or superiority over a commercial system.
+
+| Input mode | Setup | How 3D fitting is constrained | Start here |
+|---|---|---|---|
+| Monocular | One video, its intrinsics/distortion, and personal hand calibration; no camera rig or cross-camera synchronization | Joint rays, fixed physical scale, MANO shape/pose priors, and temporal continuity; depth and occluded pose remain ambiguous | [Single-camera usage](#single-camera-input) · [Configuration](configs/monocular.json) |
+| Multi-view | At least two synchronized videos, intrinsics/distortion for each camera, shared extrinsics, and personal hand calibration | Joint reprojection across views and geometry-aware initialization; depends on synchronization, baseline, and detection quality | [Multi-camera usage](#multi-camera-input) · [Configuration](configs/multiview.json) |
 
 ![Three-second comparison of 2D landmarks, joint projections, and MANO projections](docs/assets/annotation_preview.gif)
 
@@ -23,9 +28,10 @@ These are selected predictions from the multi-camera pipeline, not ground-truth 
 - **Lightweight and CPU-ready.** Official MediaPipe CPU inference and fixed-shape MANO fitting run without a high-memory GPU or a large vision Transformer. Camera extraction, detection recovery, and per-hand fitting can run in parallel.
 - **Streaming processing.** Frames are decoded incrementally, optimization uses sliding windows, and intermediate results are written in chunks. The pipeline does not load an entire video into memory.
 - **Physical priors for precise fitting.** Each hand keeps its own fixed 10-dimensional shape vector β and global scale. LBFGS fits pose and translation using pixel reprojection, pose priors, and temporal constraints, keeping hand shape and bone scale consistent across frames.
-- **One entry point for mono and multi-view input.** Multi-view fitting uses synchronized observations and calibrated physical extrinsics. Monocular depth is inferred from scale and priors; it is not equivalent to triangulated or measured depth.
+- **Monocular annotation from one calibrated video.** Supports one or both hands without a multi-camera rig. Observed joint rays and fixed physical hand dimensions initialize depth and palm orientation before reprojection, pose-prior, and temporal fitting. Monocular depth remains an estimate.
+- **Multi-view annotation with shared geometry.** Synchronized observations and physical camera extrinsics jointly constrain one 3D pose per hand. Independent geometry checks and depth uncertainty guide initialization when camera baselines are short or views disagree.
 - **Mixed camera models.** Brown/OpenCV and equidistant fisheye distortion are handled separately. Detection runs on the original images, and observed points are transformed into the rectified image space using `new_K`. No virtual camera rotation is added.
-- **Cross-view hand identity association.** Motion trajectories, synchronized geometry, and identity continuity help associate left and right hands across views, rather than relying solely on framewise SDK handedness labels.
+- **Hand identity continuity.** Monocular mode associates left and right hands using motion trajectories; multi-view mode also uses synchronized geometry to associate identities across cameras, rather than relying solely on framewise SDK handedness labels.
 - **Explicit observation provenance.** VIDEO detections and IMAGE recovery detections are recorded separately. Recovery fills missing hand slots while preserving accepted observations; interpolated poses are not presented as detector measurements.
 - **Early rejection of unsuitable input.** A 2D quality gate checks coverage, long gaps, collapsed skeletons, and geometric consistency. Rejected recordings produce a 2D video and an explanatory log, without MANO fitting or 3D projection exports.
 
@@ -50,9 +56,9 @@ ViDiHand2 also uses geometric constraints; describing it as pure depth regressio
 
 This is a design and deployment comparison, not a shared benchmark. Ego-Metric-Hand has not been evaluated against ViDiHand2 on the same labeled data and hardware, so no numerical accuracy or speed advantage is claimed. Choose this pipeline when explicit personal scale, inspectable constraints, and CPU deployment matter; learned video reconstruction addresses a different need when observations are heavily occluded.
 
-## Recommended hardware
+## Tested hardware and recommendations
 
-The annotation pipeline has been run on a desktop with an **Intel Core i5-10400 at 2.90 GHz, 16 GB DDR4-2666 RAM, and Intel UHD Graphics 630**, without an NVIDIA GPU. Use this configuration or a comparable, faster machine as the recommended baseline.
+Ego-Metric-Hand has been tested and confirmed to run successfully on a **Windows 11 desktop with an Intel Core i5-10400 at 2.90 GHz, 16 GB DDR4-2666 RAM, and Intel UHD Graphics 630**, without an NVIDIA GPU. This is a tested configuration, not a measured minimum requirement. This configuration or comparable, faster hardware is recommended for both monocular and multi-view annotation.
 
 | Component | Recommended baseline |
 |---|---|
@@ -151,10 +157,10 @@ For a new subject, capture both hands flat on a table, fingers relaxed and separ
 Edit [configs/calibration/subject.example.json](configs/calibration/subject.example.json). For each hand, provide an independent 10-dimensional `betas` vector and **either** `scale` **or** a measured `mcp_width_mm`. The example's zero β and scale of 1 are placeholders, **not a completed personal calibration**.
 
 ```bash
-python run_pipeline.py --config configs/multiview.json --stage calibrate --input . --subject example_person --hands both --calibration-config configs/calibration/subject.example.json
+python run_pipeline.py --config configs/monocular.json --stage calibrate --input . --subject example_person --hands both --calibration-config configs/calibration/subject.example.json
 ```
 
-The command creates `right.json`, `left.json`, and `subject.json` under `calibration/subjects/example_person/`. Reuse that profile for the same person's recordings. Replacing an existing profile requires `--overwrite-calibration`.
+The command creates `right.json`, `left.json`, and `subject.json` under `calibration/subjects/example_person/`. Personal calibration is shared by monocular and multi-view modes; using the monocular configuration here does not restrict the profile to one camera. Reuse that profile for the same person's recordings. Replacing an existing profile requires `--overwrite-calibration`.
 
 Use `--hands right`, `--hands left`, or `--hands both` explicitly. Calibrate the two hands independently; do not substitute a mirrored model or the other hand's shape parameters.
 
@@ -177,6 +183,14 @@ Command-line options can override the configuration:
 ```bash
 python run_pipeline.py --config configs/monocular.json --mode mono --input data/monocular/clip.mp4 --cameras cam0 --camera-calibration configs/cameras/monocular.example.json --subject example_person --hands right
 ```
+
+For two hands, prepare independent left and right profiles, then select `both`:
+
+```bash
+python run_pipeline.py --config configs/monocular.json --subject example_person --hands both
+```
+
+Use `--hands left` or `--hands right` for a single hand. Both input modes export the same three video types and pose-record format.
 
 Select exactly one camera. Supply its real `K`, `D`, distortion model, and image resolution; the [example calibration](configs/cameras/monocular.example.json) only documents the format. Without a timestamp file, the pipeline uses and records an FPS-derived time axis. Extrinsics are identity in the camera's own coordinate system. Two-hand runs use separate trajectory association. Cross-view IMAGE recovery is a multi-view feature and is disabled in the mono configuration.
 

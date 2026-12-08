@@ -4,13 +4,18 @@
 
 [![测试状态](https://github.com/1766293661/Ego-Metric-Hand/actions/workflows/tests.yml/badge.svg)](https://github.com/1766293661/Ego-Metric-Hand/actions/workflows/tests.yml)
 
-**轻量、融合物理约束的第一视角双手三维标注管线，结合多视角几何与人体测量先验。**
+**面向单目与多目第一视角视频的轻量化手部三维标注管线，融合相机几何与个人物理先验。**
 
-本项目支持单目和多目输入，采用 **MediaPipe 二维提取 → 双手身份关联 → 固定个人手型与物理尺度 → MANO/LBFGS 三维拟合** 的处理流程。
+本项目支持单目和多目输入，两种模式均可标注单手或双手，采用 **MediaPipe 二维提取 → 手部轨迹与身份关联 → 固定个人手型与物理尺度 → MANO/LBFGS 三维拟合** 的处理流程。左右手分别标定；多目模式额外使用跨视角身份关联与联合重投影约束。
 
-在 **二维观测可靠、相机标定准确** 的情况下，个人手型、真实尺度与相机几何共同约束三维姿态，可获得贴合图像、骨骼比例一致的高精度标注。多目模式进一步利用跨视角观测约束深度，并补充单个视角中的遮挡信息。
+在 **二维观测可靠、相机标定准确** 的情况下，个人手型、真实尺度与相机几何共同约束三维姿态，可获得贴合图像、骨骼比例一致的高精度标注。单目利用标定后的关节射线与固定 MANO 掌部几何初始化深度和朝向；多目进一步利用三角化与其他视角的观测约束空间位置、补充遮挡信息。
 
 目前尚无统一真值基准支持“毫米级精度”或“超过某商业系统”等结论；最终质量取决于二维观测、同步与标定质量。
+
+| 输入模式 | 需要准备 | 三维拟合依据 | 使用入口 |
+|---|---|---|---|
+| 单目 | 一路视频、相机内参与畸变参数、个人手部标定；无需多相机设备或跨相机同步 | 关节射线、固定物理尺度、MANO 手型与姿态先验、时序连续性；深度与遮挡姿态仍存在歧义 | [单目用法](#单目视频) · [配置文件](configs/monocular.json) |
+| 多目 | 至少两路同步视频、各相机内参与畸变参数、统一外参、个人手部标定 | 跨视角联合重投影与几何初始化；效果受同步、基线及检测质量影响 | [多目用法](#多目同步视频) · [配置文件](configs/multiview.json) |
 
 ![三秒动图：二维关键点、三维关节和 MANO 投影对照](docs/assets/annotation_preview.gif)
 
@@ -25,9 +30,10 @@
 - **轻量，普通 CPU 可运行。** 使用官方 MediaPipe 推理和固定形状 MANO 优化，不要求大显存或大型视觉模型；相机提取、漏检重检和双手拟合可分别并行。
 - **流式处理，控制内存占用。** 逐帧解码、滑动窗口优化、分块写入，不把整个视频一次读入内存。
 - **将个人物理先验用于高精度拟合。** 每只手独立固定 10 维 β 和全局尺度 `scale`，通过 PyTorch LBFGS 优化姿态与平移，结合像素重投影、姿态先验和时序约束，减少逐帧手型及骨骼尺度变化。
-- **单目、多目使用同一入口。** 单目可接入普通视频；多目结合同步观测与物理外参联合拟合。单目深度仍依赖尺度和先验推断，不能等同于多目三角化或实测真值。
+- **一路标定视频即可进行单目标注。** 支持单手与双手，无需多相机设备；结合关节射线和固定手部物理尺寸初始化深度与掌面朝向，再进行重投影、姿态先验和时序拟合。单目深度仍是估计值。
+- **多目联合约束同一份三维姿态。** 同步观测与真实物理外参共同约束每只手；相机基线较短或观测冲突时，通过独立几何检查与深度不确定性指导初始化。
 - **普通镜头和鱼眼可以混用。** 分别处理 Brown/OpenCV 与等距鱼眼模型；在原始图像上检测，再将观测点转换到 `new_K` 对应的去畸变坐标，不额外引入虚拟相机旋转。
-- **跨视角关联左右手。** 结合运动轨迹、同步几何与身份连续性，不只依赖逐帧侧别标签。原始视频检测与当前帧图像重检分开记录；恢复阶段只补缺失观测，不把插值当作检测结果。
+- **保持左右手身份连续。** 单目使用运动轨迹关联左右手，多目进一步结合同步几何建立跨相机身份关联，不只依赖逐帧侧别标签。原始视频检测与当前帧图像重检分开记录；恢复阶段只补缺失观测，不把插值当作检测结果。
 - **二维质量不足时及时停止。** 检查有效观测、内部缺口、骨架塌缩和几何一致性；不满足条件时，仅输出二维视频与原因日志，跳过三维拟合。
 
 ## 处理流程
@@ -51,9 +57,9 @@ ViDiHand2 也使用几何约束，不能简单归类为纯深度回归。作者�
 
 以上是设计与部署方式对比，并非同一基准下的实测排名。本项目尚未与 ViDiHand2 在相同带真值数据和硬件上完成对照，因此不提供未经测量的精度或速度提升数值。本方案侧重个体实测尺度、可检查的几何约束和 CPU 部署；大量遮挡下的视频先验重建有不同的适用价值。
 
-## 推荐硬件配置
+## 已测试设备与配置建议
 
-本项目的标注流程已在 **Intel Core i5-10400（2.90 GHz）、16 GB DDR4-2666 内存、Intel UHD Graphics 630 核显** 的电脑上运行，无需 NVIDIA 显卡。建议使用这一配置或性能相当及以上的机器。
+本项目已在配备 **Intel Core i5-10400（2.90 GHz）、16 GB DDR4-2666 内存、Intel UHD Graphics 630 核显** 的 Windows 11 设备上测试，确认可以正常运行，无需 NVIDIA 显卡。这是已验证的设备配置，并非实测最低配置；单目与多目标注均建议使用这一配置或性能相当及以上的设备。
 
 | 部件 | 推荐基线 |
 |---|---|
@@ -156,10 +162,10 @@ WiLoR 仅用于可选的照片 β 估计；已有个人 β 与 `scale` 时，无
 **示例中的零 β 和 `scale=1` 只是格式占位，不代表已完成个人标定。**
 
 ```bash
-python run_pipeline.py --config configs/multiview.json --stage calibrate --input . --subject example_person --hands both --calibration-config configs/calibration/subject.example.json
+python run_pipeline.py --config configs/monocular.json --stage calibrate --input . --subject example_person --hands both --calibration-config configs/calibration/subject.example.json
 ```
 
-结果保存到 `calibration/subjects/example_person/`，包含 `right.json`、`left.json`、`subject.json`。同一采集员后续的视频复用该目录；更新已有标定时，需显式加上 `--overwrite-calibration`。
+结果保存到 `calibration/subjects/example_person/`，包含 `right.json`、`left.json`、`subject.json`。人员标定由单目和多目模式共用，上述命令使用单目配置不会将标定限制为单相机使用。同一采集员后续的视频复用该目录；更新已有标定时，需显式加上 `--overwrite-calibration`。
 
 | 标注对象 | 参数 | 标定要求 |
 |---|---|---|
@@ -186,6 +192,14 @@ python run_pipeline.py --config configs/monocular.json
 ```bash
 python run_pipeline.py --config configs/monocular.json --mode mono --input data/monocular/clip.mp4 --cameras cam0 --camera-calibration configs/cameras/monocular.example.json --subject example_person --hands right
 ```
+
+标注双手时，先准备独立的左右手标定，再选择 `both`：
+
+```bash
+python run_pipeline.py --config configs/monocular.json --subject example_person --hands both
+```
+
+只标注一只手时使用 `--hands left` 或 `--hands right`。单目与多目输出相同的三类视频和位姿记录格式。
 
 单目模式只能选择一个相机，需要提供真实的 `K`、`D`、镜头模型与分辨率；[相机示例](configs/cameras/monocular.example.json)只展示格式。没有时间戳文件时，使用视频帧率构造时间轴并记录来源；外参为自身坐标系的单位阵。双手使用独立轨迹关联；单目配置关闭跨视角图像重检功能。
 

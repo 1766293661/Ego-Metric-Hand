@@ -74,14 +74,14 @@ scale = 实测或估计的 MCP5 至 MCP17 宽度 / 未缩放中性 MANO 模型�
 
 ## 五、从标定到标注的完整例子
 
-先按主文档安装环境。以下命令都在项目根目录运行。将所需模板复制到已忽略的 `configs/local/`，把 `subject_id` 改为 `person01`，再替换示例数据。个人配置不应提交到公开仓库。
+先按主文档安装环境。以下命令都在项目根目录运行。将所需模板复制到已忽略的 `configs/local/`，把 `subject_id` 改为 `person01`，再替换示例数据。个人配置不应提交到公开仓库。下面以单目配置演示标定；人员手部标定由两种模式共用，不要求提供多目视频。
 
 ### A：已有 β 和全局尺度
 
 将 `subject.example.json` 复制为 `configs/local/person01.parameters.json` 并修改：
 
 ```bash
-python run_pipeline.py --config configs/multiview.json --stage calibrate --input . --subject person01 --hands both --calibration-config configs/local/person01.parameters.json
+python run_pipeline.py --config configs/monocular.json --stage calibrate --input . --subject person01 --hands both --calibration-config configs/local/person01.parameters.json
 ```
 
 这一步只是登记已有参数，不会从照片重新估计。`--input .` 为统一入口提供路径；该分支不会读取照片。
@@ -91,7 +91,7 @@ python run_pipeline.py --config configs/multiview.json --stage calibrate --input
 将 `subject.metric.example.json` 复制为 `configs/local/person01.metric.json`，修改 β、宽度与模型路径：
 
 ```bash
-python run_pipeline.py --config configs/multiview.json --stage calibrate --input . --subject person01 --hands both --calibration-config configs/local/person01.metric.json
+python run_pipeline.py --config configs/monocular.json --stage calibrate --input . --subject person01 --hands both --calibration-config configs/local/person01.metric.json
 ```
 
 这一参数分支的相对 `mano_model_paths` 以**标定 JSON 所在目录**为基准。模板的 `../../models/mano/` 路径适用于 `configs/calibration/` 和 `configs/local/`；放在其他位置时需同步修改。
@@ -105,7 +105,7 @@ python run_pipeline.py --config configs/multiview.json --stage calibrate --input
 照片分支的 `wilor_repo`、显式 `mano_model_paths` 与 `mediapipe_model_path` 目前以**运行时工作目录**为基准，不以标定 JSON 目录为基准。请从项目根目录运行；模板使用该目录下的 `external/WiLoR`、`models/mano/` 和 `models/mediapipe/`。
 
 ```bash
-python run_pipeline.py --config configs/multiview.json --stage calibrate --input data/calibration/person01 --subject person01 --hands both --calibration-config configs/local/person01.photos.json
+python run_pipeline.py --config configs/monocular.json --stage calibrate --input data/calibration/person01 --subject person01 --hands both --calibration-config configs/local/person01.photos.json
 ```
 
 标定单手时，将 `--hands both` 改为 `--hands right` 或 `--hands left`，并准备对应侧的观测与模型。只有确实需要替换已有人员标定时才加 `--overwrite-calibration`；程序会保留旧目录备份。
@@ -114,13 +114,21 @@ python run_pipeline.py --config configs/multiview.json --stage calibrate --input
 
 ### 标定完成后，接着标注视频
 
-在运行配置中填入真实视频、相机标定和展示相机，沿用同一个人员 ID：
+在对应模式的运行配置中填入真实视频和相机标定，沿用同一个人员 ID。
+
+一路相机：
+
+```bash
+python run_pipeline.py --config configs/monocular.json --input data/monocular/clip.mp4 --subject person01 --hands both
+```
+
+多路同步相机：还需提供统一外参，并选择展示相机。
 
 ```bash
 python run_pipeline.py --config configs/multiview.json --input data/multiview/recording01 --subject person01 --hands both
 ```
 
-单目改用 `configs/monocular.json`，并按需选择单手或双手。同一人的手型标定可以跨相机复用；相机内参、畸变和外参仍需匹配当前设备及录制设置。
+两种模式均可使用 `--hands right`、`left` 或 `both` 选择单手或双手。同一人的手型标定可以跨相机复用；内参与畸变参数应匹配录制相机，多目外参应匹配当前相机设备。
 
 ## 六、标定结果怎么检查
 
