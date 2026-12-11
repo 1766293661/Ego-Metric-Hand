@@ -22,6 +22,20 @@ Selected annotation examples; preview images are cropped or downscaled. Exported
 
 [Play the full 7.5-second comparison](docs/assets/vidihand2_comparison.mp4) · [Full-frame screenshot](docs/assets/vidihand2_comparison_overview.jpg)
 
+## Experimental results
+
+Reported research runs (December 9–10, 2026) highlight the benefit of personal priors and accurate 2D observations:
+
+| Experiment | Absolute MPJPE ↓ |
+|---|---|
+| HOT3D, 211 Normal hand-frames, all Normal views: generic → annotated personal β | 44.85 → **28.33 mm** (36.8% lower) |
+| HOT3D, the same 211 hand-frames and one shared Normal camera: calibrated geometry / WiLoR network-camera output | **30.93 / 58.82 mm** (47.4% lower) |
+| ARCTIC / H2O, GT 2D input with fixed personal β, 108 / 305 hand-frames | **4.54 / 1.02 mm** |
+
+These are **conditional results**: real-detection 3D scores use only a frozen, GT-assisted MediaPipe Normal subset; abnormal observations remain in quality/coverage counts. HOT3D uses annotated personal β as extra information and public training clips. GT2D isolates fitting accuracy with a small existing left-hand β approximation; it is not MediaPipe end-to-end accuracy or a ranking against RGB models. The current front end remains limited by occlusion and palm localization.
+
+[Protocol, coverage, β/scale audit, limitations and result data](docs/experiments.md) · [中文实验说明](docs/experiments_zh.md)
+
 ## Technical highlights
 
 - **Personal metric priors.** Independent left/right β and measured global scale keep hand shape and bone dimensions consistent throughout a recording. MANO/LBFGS combines robust reprojection, a wrist anchor, statistical pose priors, and temporal constraints.

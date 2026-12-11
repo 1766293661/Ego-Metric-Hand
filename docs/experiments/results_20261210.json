@@ -1,0 +1,256 @@
+{
+  "schema": "ego-metric-hand/focused-experiment-aggregates/v1",
+  "experiment_dates": ["2026-12-09", "2026-12-10"],
+  "publication_date": "2026-12-11",
+  "artifact_scope": "Aggregate statistics only; no raw frames, per-frame poses, personal beta vectors, subject identifiers, or local file paths.",
+  "units": {
+    "3d_errors": "m",
+    "2d_errors": "px",
+    "beta_and_scale": "dimensionless",
+    "millimetre_display": "Multiply *_m by 1000."
+  },
+  "metric": {
+    "name": "absolute MPJPE",
+    "definition": "Mean Euclidean distance across all 21 joints in camera coordinates, followed by equal weighting of hand frames. No translation, rotation, or scale alignment.",
+    "p95": "95th percentile of per-hand-frame absolute MPJPE.",
+    "hot3d_joint_reference": "Official MANO21 in solver anatomical21 order.",
+    "arctic_h2o_joint_reference": "Unchanged EHB-converted canonical MANO21, not original native MANO_LEFT parameters or independent measured skeletal truth."
+  },
+  "normal_conditioning": {
+    "gt_assisted_offline_selection": true,
+    "frozen_before_3d_fitting": true,
+    "uses_3d_prediction_errors": false,
+    "all_21_points_valid_and_in_frame": true,
+    "mean_nme_max": 0.05,
+    "pck10_min": 0.9,
+    "single_point_nme_max": 0.15,
+    "index_little_mcp_nme_max": 0.1,
+    "nme_reference": "GT hand bounding-box diagonal",
+    "abnormal_hand_frames_in_3d_means": false,
+    "abnormal_hand_frames_retained_in_2d_quality_and_coverage": true,
+    "note": "Research labels are GT-assisted, not a deployable no-GT gate. Normal does not mean exact 2D landmarks."
+  },
+  "geometry_solver": {
+    "budget": "At most 5 rounds of 200 LBFGS iterations per independent image/hand frame.",
+    "temporal_regularization": false,
+    "final_smoothing": false,
+    "gt_pose_translation_or_depth_initialization_supplied": false
+  },
+  "experiments": {
+    "hot3d": {
+      "source_receipts": [
+        "hot3d_ablation",
+        "hot3d_single_view"
+      ],
+      "cohort": {
+        "split": "Public HOT3D-Clips train_aria exploratory subset",
+        "people": 3,
+        "clips": 3,
+        "frames_per_clip": 150,
+        "candidate_hand_frames": 900,
+        "normal_hand_frames_at_least_one_normal_camera": 211,
+        "hand_frame_quality_counts": {
+          "Normal": 211,
+          "Degraded": 525,
+          "Failed": 164
+        },
+        "development_note": "One clip used for development/debugging; other two use fixed preprocessing and thresholds."
+      },
+      "all_normal_camera_shape_ablation": {
+        "view_condition": "Use every Normal physical camera available for each frozen hand frame.",
+        "observations_cameras_and_budget_unchanged": true,
+        "generic_beta_default_scale": {
+          "attempts": 211,
+          "successes": 211,
+          "failures": 0,
+          "mean_m": 0.04485329910201879,
+          "median_m": 0.0462913124117864,
+          "p95_m": 0.07856929050522814
+        },
+        "known_annotation_beta_metric_model_scale_1": {
+          "attempts": 211,
+          "successes": 211,
+          "failures": 0,
+          "mean_m": 0.02833307277259952,
+          "median_m": 0.026552245752589725,
+          "p95_m": 0.05207138196632721
+        },
+        "relative_mean_reduction_fraction": 0.36831686097033867,
+        "improved_hand_frames": 183,
+        "paired_hand_frames": 211,
+        "scale_note": "Annotation beta plus compatible metric model determines size; extra scale=1, no repeated scaling."
+      },
+      "same_single_normal_camera_comparison": {
+        "view_condition": "Same first Normal physical camera for both methods on 211 hand frames; distinct from all-Normal-camera ablation.",
+        "ego_metric_hand_known_beta": {
+          "attempts": 211,
+          "finite_count": 211,
+          "mean_m": 0.030931287904407752,
+          "median_m": 0.03076470200817192,
+          "p95_m": 0.0532203649266781
+        },
+        "wilor_original_network_camera": {
+          "attempts": 211,
+          "finite_count": 211,
+          "mean_m": 0.05881954525973774,
+          "median_m": 0.05261957689815944,
+          "p95_m": 0.12812832676230293
+        },
+        "relative_mean_reduction_fraction": 0.47413248831115384,
+        "information_difference": "Geometry receives known annotation beta; WiLoR predicts its shape.",
+        "scope": "Absolute spatial localization only, not all pose metrics."
+      },
+      "not_unseen_generalization": "train_aria research subset; local WiLoR configuration includes HOT3D-TRAIN. Not an unseen-test official leaderboard."
+    },
+    "gt2d_fixed_beta_control": {
+      "source_receipts": [
+        "gt2d_independent_audit",
+        "neutral_shape_audit"
+      ],
+      "independent_audit_passed": true,
+      "total_normal_hand_frames": 413,
+      "only_input_change": "Replace frozen MediaPipe Normal 2D landmarks by unchanged GT joints projected with the same K.",
+      "unchanged": [
+        "fixed per-person per-side median beta",
+        "scale=1",
+        "camera K",
+        "canonical model and side/mirror convention",
+        "fingertip convention",
+        "3D scoring GT",
+        "solver budget/settings"
+      ],
+      "beta_source": "EHB unified GT annotation, not this WiLoR RGB prediction. Right source parameters are compatible; left parameters were refitted for mirrored canonical MANO_RIGHT before fixed-median aggregation.",
+      "oracle_scope": "Ideal-observation solver control, not MediaPipe end-to-end accuracy or a fair oracle-versus-RGB ranking.",
+      "datasets": {
+        "arctic": {
+          "cohort": {
+            "source": "EHB fixed test split",
+            "people": 1,
+            "clips": 6,
+            "images": 450,
+            "candidate_hand_frames": 900,
+            "hand_frame_quality_counts": {
+              "NotEvaluable": 210,
+              "Degraded": 374,
+              "Failed": 208,
+              "Normal": 108
+            },
+            "normal_hand_frames": 108
+          },
+          "all_normal_gt2d_absolute_mpjpe": {
+            "attempts": 108,
+            "successes": 108,
+            "failures": 0,
+            "mean_m": 0.004535853721901059,
+            "median_m": 0.0034190857965709725,
+            "p95_m": 0.010987679845304042
+          },
+          "left_nonexact_beta_gt2d_absolute_mpjpe": {
+            "attempts": 56,
+            "successes": 56,
+            "failures": 0,
+            "mean_m": 0.006310461464786444,
+            "median_m": 0.005802235771664478,
+            "p95_m": 0.013075028867116045
+          },
+          "right_exact_canonical_beta_hand_frames": 52,
+          "left_neutral_shape_difference": {
+            "hand_frames": 56,
+            "mean_m": 0.00010922330511675682,
+            "median_m": 8.769910709816031e-05,
+            "max_mean_joint_difference_m": 0.00016580095689278096
+          }
+        },
+        "h2o": {
+          "cohort": {
+            "source": "EHB fixed test split",
+            "people": 1,
+            "clips": 6,
+            "images": 450,
+            "candidate_hand_frames": 900,
+            "hand_frame_quality_counts": {
+              "Degraded": 420,
+              "Normal": 305,
+              "Failed": 110,
+              "NotEvaluable": 65
+            },
+            "normal_hand_frames": 305
+          },
+          "all_normal_gt2d_absolute_mpjpe": {
+            "attempts": 305,
+            "successes": 305,
+            "failures": 0,
+            "mean_m": 0.0010223728105039694,
+            "median_m": 0.0007042472603949076,
+            "p95_m": 0.0026101726614237816
+          },
+          "left_nonexact_beta_gt2d_absolute_mpjpe": {
+            "attempts": 99,
+            "successes": 99,
+            "failures": 0,
+            "mean_m": 0.001414813995786076,
+            "median_m": 0.0009534676624252861,
+            "p95_m": 0.0030677130067004073
+          },
+          "right_exact_canonical_beta_hand_frames": 206,
+          "left_neutral_shape_difference": {
+            "hand_frames": 99,
+            "mean_m": 4.490970876749906e-05,
+            "median_m": 4.4855383748654276e-05,
+            "max_mean_joint_difference_m": 5.531510760192759e-05
+          }
+        }
+      },
+      "beta_scope": "Only 155 left-hand frames have small existing nonexact-beta approximation; right beta is exact within this canonical annotation representation. No arbitrary-beta-error robustness claim.",
+      "neutral_shape_method": "Zero-pose, wrist-centered canonical MANO_RIGHT forward at scale=1: fixed median beta versus corresponding per-frame annotation beta. Not physical calibration accuracy."
+    },
+    "h2o_four_mcp_2d_comparison": {
+      "source_receipts": [
+        "two_dimensional_audit"
+      ],
+      "hand_frames": 305,
+      "cohort": "Original frozen H2O Normal selection, not selected by either model score.",
+      "anatomical21_slots": [
+        5,
+        9,
+        13,
+        17
+      ],
+      "metric": "Mean Euclidean error across four MCP joints, then equal weighting of hand frames, against same-K projected GT in original-image pixels.",
+      "mediapipe_actual_2d_mean_px": 11.120933314494877,
+      "wilor_original_3d_projection_mean_px": 8.846711065745888,
+      "no_translation_refit_or_pa": true,
+      "scope": "Paired palm-joint evidence only. WiLoR uses projected raw 3D, not an independent 2D detector. No universal detector ranking or all-21-point superiority claim."
+    }
+  },
+  "interpretation_limits": [
+    "Fixed exploratory subsets, not complete official leaderboards, population estimates, or unseen-data generalization.",
+    "Normal-only 3D means exclude abnormal observations; denominators and quality counts are separate.",
+    "GT2D measures solver capability under ideal observations and compatible model conventions, not deployable RGB accuracy.",
+    "Small existing left-hand canonical beta approximation does not establish robustness to arbitrary beta errors.",
+    "Four-MCP pixels do not establish universal MediaPipe inferiority.",
+    "Results belong to frozen local research snapshots that may differ from current public main; receipts give provenance, not a turnkey public reproduction package."
+  ],
+  "source_receipts": {
+    "hot3d_ablation": {
+      "report_basename": "verified_results.json",
+      "sha256": "db3397fc4c5e79dcbe8330f88afe134324e8a4d0d5f8b335285cca5cb2237e25"
+    },
+    "hot3d_single_view": {
+      "report_basename": "comparison_verified.json",
+      "sha256": "212421dd5b722b47739fdf56b1f03d3ff458a3ec37ad3f9b6e751e7a562bb7a5"
+    },
+    "gt2d_independent_audit": {
+      "report_basename": "control_summary.json",
+      "sha256": "cabfd0d8f60ace220708f4d148886471a523701c61183e700a2daf3690fcef6c"
+    },
+    "neutral_shape_audit": {
+      "report_basename": "neutral_shape_extent.json",
+      "sha256": "1138e2f963e24ea0d8b368ee52d306d5231f54053361b1d1ad911f3bac8aeff6"
+    },
+    "two_dimensional_audit": {
+      "report_basename": "mediapipe_vs_wilor_2d_audit.json",
+      "sha256": "69493cb7b65585136e0a77d93e956313ed6928e03b1bda5c95120b6e42804719"
+    }
+  }
+}

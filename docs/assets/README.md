@@ -43,3 +43,19 @@ reference frames 50-500 correspond to source frames 50-508, with source omission
 left unfilled. The external renderings have no supplied capture timestamps,
 original-generation calibration, or 3D ground truth. This is a visual example
 from the supplied results, not a controlled quantitative benchmark.
+
+## Experiment summary charts
+
+- `experiments/hot3d_advantage.png`: aggregate absolute MPJPE from the December
+  9, 2026 HOT3D runs. The two panels separate the all-Normal-view shape ablation
+  from the shared-single-view WiLoR comparison; they are not one common ranking.
+- `experiments/gt2d_fixed_beta_precision.png`: aggregate absolute MPJPE from the
+  December 10, 2026 ARCTIC/H2O GT2D controls with fixed personal median β,
+  including the left-hand subgroups with small existing shape approximations.
+  These are ideal-observation controls, not actual detector accuracy.
+
+Both charts contain statistics and text only, with Chinese labels. They reuse
+the verified figures prepared for the project owner's experiment article;
+no dataset RGB images, model parameters or participant identifiers are included.
+See the [conditions and provenance](../experiments.md) and
+[machine-readable results](../experiments/results_20261210.json).
